@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/preact';
-import { FakeClipPlayer, FakeClock, FakeRecognizer, FakeSynth } from '../platform/fakes';
+import { FakeClipPlayer, FakeClock, FakeRecognizer, FakeSfx, FakeSynth } from '../platform/fakes';
 import { MemoryRepository } from '../storage/memoryRepository';
 import { createSettingsStore } from '../storage/settingsStore';
 import { ServicesContext, useServices, type AppServices } from './services';
@@ -21,6 +21,7 @@ describe('ServicesContext', () => {
       synth: new FakeSynth(),
       clipPlayer: new FakeClipPlayer(),
       recognizer: new FakeRecognizer(),
+      sfx: new FakeSfx(),
     };
     let received: AppServices | undefined;
     render(
