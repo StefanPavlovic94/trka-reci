@@ -22,6 +22,10 @@ export const strings = {
     screen: (order: number) => `Staza ${order}`,
     /** The word bubble above the car; tapping it repeats the word (the word itself is not shown). */
     bubble: 'Ponovi reč',
+    /** The finish: trophy (and the new reward, T-029) after the 5th flag. */
+    finish: 'Cilj! Pehar',
+    /** Big house button on the finish: back to the home screen. */
+    goHome: 'Kući',
   },
   placeholder: {
     /** Temporary screens until the real ones exist. */

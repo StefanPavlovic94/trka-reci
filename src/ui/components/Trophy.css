@@ -1,0 +1,39 @@
+/* Trophy at the finish: pops in, then gently shines. */
+
+.trophy {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: trophy-pop 0.5s cubic-bezier(0.2, 1.4, 0.5, 1) both;
+}
+
+.trophy__shine {
+  animation: trophy-shine 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes trophy-pop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes trophy-shine {
+  0% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trophy,
+  .trophy__shine {
+    animation: none;
+  }
+}
