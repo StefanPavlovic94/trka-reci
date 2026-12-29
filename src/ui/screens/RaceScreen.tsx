@@ -1,14 +1,29 @@
-// Race screen (PRD §3.2, architecture §10) — static for now: the race stage (camera over the track
-// world, ADR-0013) with Kiki waiting at the start.
-// The controller, bubble, thumb button and gear are wired in later tasks (T-018+). No visible text.
-import { useEffect } from 'preact/hooks';
+// Race screen (PRD §3.2, architecture §10): the playable track. On entry it creates the race
+// controller from the app services and starts the race; on exit it disposes it. It shows the race
+// state through RaceStage (camera over the track world, ADR-0013): Kiki in the state of the phase,
+// the big word bubble above him (tap → repeat the word), the drive to the next flag, raised flags and
+// a short confetti burst. The thumb button, gear, mic banner and trophy come in later tasks. No text.
+import { useEffect, useState } from 'preact/hooks';
 import { HOME_HASH, navigate } from '../../app/router';
+import { useServices, type AppServices } from '../../app/services';
 import { progress, settings } from '../../app/state';
 import { getLevel } from '../../core/content/defaultContent';
-import type { LevelId } from '../../core/model';
+import type { LevelId, WordImage } from '../../core/model';
 import { isUnlocked } from '../../core/progress/progress';
+import { createRaceController, type RaceController } from '../../game/raceController';
+import { readTimeScale } from '../../platform/clock';
+import type { Repository } from '../../storage/repository';
+import { Bubble } from '../components/Bubble';
+import { Confetti } from '../components/Confetti';
 import { RaceStage } from '../components/RaceStage';
 import { strings } from '../strings';
+import {
+  carPosition,
+  carStateForPhase,
+  driveDurationMs,
+  hasSteadyLights,
+  showsBubble,
+} from './raceView';
 import './RaceScreen.css';
 
 export interface RaceScreenProps {
@@ -17,7 +32,6 @@ export interface RaceScreenProps {
 
 export function RaceScreen({ levelId }: RaceScreenProps) {
   const unlocked = isUnlocked(progress.value, levelId);
-  const { carName, carNumber } = settings.value;
 
   // A locked level cannot be played: back to the home screen, without a history entry.
   useEffect(() => {
@@ -25,22 +39,104 @@ export function RaceScreen({ levelId }: RaceScreenProps) {
   }, [unlocked]);
 
   if (!unlocked) return null;
+  return <RacePlay levelId={levelId} />;
+}
+
+/** A race controller for one visit of the track (settings as they are on entry). */
+function newController(services: AppServices, levelId: LevelId): RaceController {
+  const { repo, clock, recognizer, synth, clipPlayer, sfx } = services;
+  return createRaceController(
+    { repo, clock, recognizer, synth, clipPlayer, sfx },
+    {
+      levelId,
+      settings: settings.peek(),
+      // The home screen shows the newly unlocked level right away.
+      onRaceCompleted: (saved) => {
+        progress.value = saved;
+      },
+    },
+  );
+}
+
+function RacePlay({ levelId }: RaceScreenProps) {
+  const services = useServices();
+  // Created once per mount (App remounts the screen for another level); started and disposed by the
+  // effect below, so leaving the track stops speech, the recognizer and every timer.
+  const [controller] = useState(() => newController(services, levelId));
+  useEffect(() => {
+    void controller.start();
+    return () => controller.dispose();
+  }, [controller]);
+
+  const { carName, carNumber } = settings.value;
+  const state = controller.raceState.value;
+  const { phase } = state;
+  const word = showsBubble(phase) ? state.words[state.flagIndex] : undefined;
+  const mediaSrc = useMediaSrc(services.repo, word?.image);
 
   return (
     <section
       class="race"
       data-testid="race-screen"
       data-level-id={levelId}
+      data-phase={phase}
+      data-flag-index={state.flagIndex}
+      data-attempt={state.attempt}
+      data-input-mode={state.inputMode}
       aria-label={strings.race.screen(getLevel(levelId).order)}
     >
-      {/* Static for now: the car waits at the start (the controller drives it from T-018). */}
       <RaceStage
-        position={0}
-        raisedFlags={0}
-        carState="idle"
+        position={carPosition(state)}
+        raisedFlags={state.raisedFlags}
+        carState={carStateForPhase(phase)}
+        carSteadyLights={hasSteadyLights(phase)}
         carNumber={carNumber}
         carName={carName}
+        driveMs={driveDurationMs(phase, readTimeScale(window))}
+        bubble={
+          word && (
+            <Bubble
+              // A new element for every flag (fresh fade-in, no stale photo).
+              key={`${state.flagIndex}-${word.id}`}
+              image={word.image}
+              mediaSrc={mediaSrc}
+              label={strings.race.bubble}
+              onTap={controller.tapBubble}
+            />
+          )
+        }
       />
+      <Confetti burst={controller.confetti.value} />
     </section>
   );
+}
+
+/**
+ * Object URL of a word's photo (`image.kind === 'media'`), read from the repository and revoked when
+ * the picture changes or the screen closes; null for emoji words, while loading or when missing.
+ */
+function useMediaSrc(repo: Repository, image: WordImage | undefined): string | null {
+  const mediaId = image?.kind === 'media' ? image.mediaId : null;
+  const [src, setSrc] = useState<{ mediaId: string; url: string } | null>(null);
+
+  useEffect(() => {
+    if (!mediaId) return;
+    let url: string | null = null;
+    let active = true;
+    repo
+      .getMedia(mediaId)
+      .then((media) => {
+        if (!active || !media) return;
+        url = URL.createObjectURL(media.blob);
+        setSrc({ mediaId, url });
+      })
+      .catch((e: unknown) => console.error('[RaceScreen] word picture', e));
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+      setSrc(null);
+    };
+  }, [repo, mediaId]);
+
+  return src && src.mediaId === mediaId ? src.url : null;
 }

@@ -35,11 +35,13 @@
 }
 
 /* listening: headlights shine and pulse slowly (1.25 s period = 0.8 Hz, ≤ 1 Hz). */
-.car__headlight--pulse .car__headlight-lamp {
+.car__headlight--pulse .car__headlight-lamp,
+.car__headlight--steady .car__headlight-lamp {
   fill: #ffee58;
 }
 
-.car__headlight--pulse .car__headlight-glow {
+.car__headlight--pulse .car__headlight-glow,
+.car__headlight--steady .car__headlight-glow {
   opacity: 0.75;
 }
 

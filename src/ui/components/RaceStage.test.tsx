@@ -125,6 +125,13 @@ describe('RaceStage', () => {
     expect(screen.getByTestId('flag-3').getAttribute('data-raised')).toBe('false');
   });
 
+  it('passes carSteadyLights to the car (steady headlights while listening)', () => {
+    render(<RaceStage {...base} carState="listening" carSteadyLights />);
+    for (const light of screen.getAllByTestId('car-headlight')) {
+      expect(light.classList.contains('car__headlight--steady')).toBe(true);
+    }
+  });
+
   it('renders the passed bubble above the car inside race-world', () => {
     render(
       <RaceStage

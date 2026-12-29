@@ -13,6 +13,11 @@ export interface CarProps {
   sticker?: string | null;
   /** Car name, used as the accessible label. */
   name: string;
+  /**
+   * In `listening`: the headlights shine without pulsing (architecture §10: the race waits for the
+   * parent's confirmation). Ignored in other states.
+   */
+  steadyLights?: boolean;
 }
 
 const BODY_RED = '#E53935';
@@ -30,10 +35,14 @@ const EYES = [
 ] as const;
 
 /** Original red racing car "Kiki", side view facing right, drawn entirely in SVG. */
-export function Car({ state, number = 7, stripeColor, sticker, name }: CarProps) {
+export function Car({ state, number = 7, stripeColor, sticker, name, steadyLights }: CarProps) {
   const bodyClass = state === 'talking' ? 'car__body car__body--sway' : 'car__body';
   const lightClass =
-    state === 'listening' ? 'car__headlight car__headlight--pulse' : 'car__headlight';
+    state !== 'listening'
+      ? 'car__headlight'
+      : steadyLights
+        ? 'car__headlight car__headlight--steady'
+        : 'car__headlight car__headlight--pulse';
   const wheelClass = state === 'driving' ? 'car__wheel car__wheel--spin' : 'car__wheel';
 
   return (
