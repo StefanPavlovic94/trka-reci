@@ -617,6 +617,28 @@ Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, b
   + `rewards.grantNext` + snimanje `Progress`/`Garage` (nagrada se pamti u stanju za prikaz na pehar ekranu).
 - `dispose()` (izlaz sa staze): zaustavi govor, recognizer, sve timere.
 
+Detalji controllera (T-016):
+- API: `createRaceController(deps, options): RaceController`; `deps = { repo, clock, recognizer, synth, clipPlayer,
+  sfx, rng? }` (podrazumevano `Math.random`), `options = { levelId, settings, onRaceCompleted? }`. `RaceConfig` se
+  pravi iz `settings` + `getLevel(levelId).matchMode`. Kontroler vraća `raceState` (signal; do `start()` je to
+  `initRace(levelId, [])`, faza `idle`), `confetti` (signal-brojač, raste na svaki `confetti` efekat), `start()`
+  (jednom: `listWords` + `totalsByWord(listStats)` → `pickRaceWords` → `initRace` → `START`; ako je u međuvremenu
+  pozvan `dispose()`, vožnja ne kreće; nivo bez reči ostaje `idle`), `confirm()` (`PARENT_CONFIRM`), `tapBubble()`
+  (`BUBBLE_TAP`), `flush()` (čeka sve dosadašnje upise u repo) i `dispose()`.
+- Događaji nastali dok se izvršavaju efekti (npr. recognizer koji sinhrono javi grešku iz `start()`) idu u red i
+  obrađuju se posle efekata tekućeg događaja.
+- Govor: svaki `speakWord`, `cancelSpeech` i `dispose` povećava brojač generacije; `SPEECH_ENDED` se šalje samo ako
+  je generacija nepromenjena. Snimak se čita iz repo-a (`getMedia`) pre puštanja — ako je govor u međuvremenu otkazan,
+  ne pušta se; nedostajući snimak ili greška čitanja → sinteza. `speakPhrase` je sinteza bez `SPEECH_ENDED`.
+- Tajmeri: `startTimer` istog id-ja prvo poništi prethodni; `driveTo` koristi zasebne tajmere (`ADVANCE_DONE` posle
+  `TIMING.driveMs`, `FINISH_DONE` za `FINISH_FLAG` posle `TIMING.finishMs`).
+- Recognizer: `startListening`/`stopListening` se izvršavaju samo kad je `micEnabled`; greška `other` se ignoriše.
+  Recognizer je deljen (`AppServices`), pa `dispose()` skida `onResult`/`onError` samo ako ih nije preuzela novija vožnja.
+- Upisi u repo idu serijski (`recordStat`: `addStat(wordId, localDate(now), {[kind]: 1}, uspeh ? ISO(now) : —)`;
+  `completeRace`: `getProgress` → `progress.completeRace` → `saveProgress` → `onRaceCompleted(progress)`, npr. da UI
+  osveži signal `progress`). Greška upisa se loguje (`console.error`) i ne zaustavlja igru. Dodela nagrade
+  (`rewards.grantNext` + `saveGarage`) dolazi u T-029.
+
 ---
 
 ## 9. Ostala pravila igre
