@@ -121,7 +121,7 @@ Nema router biblioteke (mali hash router, ADR-0002).
 │   └── ui/
 │       ├── strings.ts          # SVI tekstovi interfejsa (srpski latinica)
 │       ├── theme.css           # CSS varijable (boje, --touch-min)
-│       ├── components/         # Car, Track, Flag, Bubble, Confetti, Trophy, HoldButton,
+│       ├── components/         # Car, Track, trackLayout, camera, RaceStage, Flag, Bubble, Confetti, Trophy, HoldButton,
 │       │                       # PinPad, ParentGate, MicBanner, WordImage, BackButton...
 │       └── screens/
 │           ├── HomeScreen.tsx, RaceScreen.tsx, GarageScreen.tsx
@@ -653,8 +653,9 @@ Hash router (`#/...`, ADR-0002). Rute:
   držanja ne radi ništa. Posle 3 s otvara `PinPad` (overlay, cifre 0–9, brisanje, "Otkaži"); tačan
   PIN → callback (`onUnlock`); pogrešan → polje se isprazni uz blagu "shake" animaciju. Na
   HomeScreen `onUnlock` → `#/roditelj`; na RaceScreen `onUnlock` → `controller.dispose()` i `#/`.
-- **RaceScreen** prikazuje: `Track` (nebo, brda, asfalt sa isprekidanom linijom, 5 zastavica u bojama,
-  karirani cilj), `Car` na poziciji `raisedFlags`, `Bubble` iznad auta (slika reči; dodir → `BUBBLE_TAP`),
+- **RaceScreen** prikazuje: `RaceStage` (kamera, vidi niže) sa `Track` (nebo, brda, asfalt sa isprekidanom
+  linijom, 5 zastavica u bojama, karirani cilj), `Car` na poziciji `raisedFlags` i velikim `Bubble` iznad auta
+  (slika reči; dodir → `BUBBLE_TAP`),
   dugme palca dole levo (poluprozirno, `PARENT_CONFIRM`), zupčanik gore desno, `MicBanner`
   (neblokirajuća traka pri dnu, tekst za roditelja, nestaje posle 6 s ili dodirom), `Confetti`, na kraju
   `Trophy` + ikonica nove nagrade + veliko dugme "kućica" za povratak (`#/`).
@@ -665,13 +666,30 @@ Hash router (`#/...`, ADR-0002). Rute:
   postojeće likove (bez usta-rešetke tipičnih crtanih automobila, bez munje kao podrazumevane, broj 7).
 - Mapiranje faze → stanje auta: `speaking|speakingFinal` → `talking`; `gap|listening|waitingConfirm` →
   `listening` (u `waitingConfirm` farovi svetle bez pulsa); `advancing|finishing` → `driving`; ostalo `idle`.
-- **Track** layout: `viewBox` 0 0 1000 400 (`preserveAspectRatio="xMidYMid meet"` za položeno; za uspravno
-  ekran koristi gornju polovinu sa istim viewBox-om), x-pozicije: start 60, zastavice 200/340/480/620/760,
-  cilj 900 (`core`-nezavisna funkcija `trackLayout()` u `ui/components/trackLayout.ts`; vraća niz od 7 x-pozicija
-  gde je indeks = pozicija auta: 0 start, 1..5 zastavice, 6 cilj — isto kao `raisedFlags` / `driveTo(flag)`).
-  `Track` je samo SVG (dekorativan, `aria-hidden`); `Car` je HTML sloj preko njega (`race-car`, `position:absolute`,
-  `left`/`width`/`bottom` u % širine/visine staze iz `trackLayout`), pa se vožnja animira CSS tranzicijom `left`.
-  Okvir staze drži odnos 5:2 (`aspect-ratio`, širina `min(100cqw, 250cqh)` u kontejneru sa `container-type: size`).
+- **Track** layout (ADR-0013): `ui/components/trackLayout.ts` je `core`-nezavisna geometrija **sveta** staze u
+  svetskim jedinicama (početno `viewBox` 0 0 1000 400; x-pozicije: start 60, zastavice 200/340/480/620/760, cilj 900 —
+  T-044 sme da poveća razmak, proširi svet levo od starta i desno od cilja i prilagodi visine). `trackLayout()`
+  vraća niz od 7 rastućih x-pozicija gde je indeks = pozicija auta: 0 start, 1..5 zastavice, 6 cilj — isto kao
+  `raisedFlags` / `driveTo(flag)`. `Track` je samo SVG sveta (dekorativan, `aria-hidden`), crta pozadinu i izvan
+  [start, cilj] dovoljno daleko da prozor kamere uvek bude popunjen.
+- **Kamera** (ADR-0013, T-044): staza se **ne** skuplja da stane u širinu ekrana. `RaceStage`
+  (`ui/components/RaceStage.tsx`) ima prozor `race-viewport` (ceo ekran staze, `overflow: hidden`) i u njemu sloj
+  sveta `race-world` (Track + `race-car` + slot za oblačić) koji se pomera CSS `transform`-om
+  (`translate(x, y) scale(s)`). Vrednosti daje čista funkcija `camera({ width, height }, position) → { scale, x, y }`
+  (`ui/components/camera.ts`, unit testovi):
+  - auto je širok `CAR_SCREEN_FRACTION` širine prozora — uspravno (visina ≥ širina) cilj 0,45, **minimum 0,40**;
+    položeno cilj 0,28, **minimum 0,25**; ako pojas oblačić + auto + put ne staje u visinu, `scale` se smanjuje
+    (geometrija je takva da minimumi važe na uspravnim 360×740…430×932, 768×1024 i položenim 740×360…932×430,
+    1024×768);
+  - centar auta je na `CAR_SCREEN_X` (~0,35 širine prozora), pa se ispred auta vidi sledeća zastavica (ili cilj);
+    kamera se ne zaključava na ivice sveta, pa auto na startu ne zalazi u donji levi ugao (palac);
+  - vertikalno: put u donjem delu prozora (uspravno ispod njega ostaje trava za palac), oblačić i vrh podignute
+    zastavice unutar prozora. Ne prikazuju se sve zastavice odjednom.
+  `race-car` je HTML sloj u svetu pozicioniran `transform`-om; promena `position` pokreće istu CSS tranziciju na
+  autu i na svetu (trajanje `TIMING.driveMs`, za cilj `finishMs`, skalirano `timeScale`-om), pa auto vizuelno stoji,
+  a staza klizi. Veličinu prozora `RaceStage` prati `ResizeObserver`-om; promena orijentacije samo preračuna kameru.
+- **Bubble** je u svetu, iznad auta (prati ga kamerom), širok ≥ 0,7 × širina auta, slika reči (emoji/slika)
+  zauzima većinu oblačića; ceo oblačić je u prozoru.
   `Flag` ima stanje spuštena/podignuta (`data-raised`; zastavica klizi uz jarbol CSS tranzicijom).
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
@@ -686,7 +704,9 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `pin-pad`, `pin-key-<0-9>`, `pin-delete`, `pin-cancel` | PIN overlay |
 | `race-screen` + `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` | koren staze |
 | `car` + `data-state` | auto |
-| `track` | SVG staze |
+| `track` | SVG staze (svet) |
+| `race-viewport` | prozor kamere (ceo ekran staze, `overflow: hidden`) |
+| `race-world` | sloj sveta koji kamera pomera (`transform`) |
 | `race-car` + `data-position` (0 start, 1..5, 6 cilj) | sloj sa autom na stazi |
 | `flag-<1..5>` + `data-raised` | zastavice |
 | `finish-line` | karirani cilj |
@@ -878,6 +898,7 @@ Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
 | GitHub Pages izvor mora biti "GitHub Actions" | Ručni korak vlasnika repoa, opisan u README (T-043). |
 | Da li nagrada za svaku vožnju ili samo prvi put po stazi | Za svaku završenu vožnju, redom, dok se katalog ne potroši (ADR-0005). |
 | Izlaz sa staze posle PIN-a | Ide na početni ekran (ne u roditeljski deo) (ADR-0006). |
+| Na uspravnom telefonu staza je tanka traka, auto sićušan | Svet + kamera koja prati auto; auto ≥ 40 % širine uspravno, ≥ 25 % položeno; veliki oblačić (ADR-0013, T-044). |
 | Veličina backupa sa snimcima | Slike se smanjuju na ≤ 512 px JPEG; snimci max 10 s. |
 
 ---
@@ -898,3 +919,4 @@ Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
 | [ADR-0010](decisions/ADR-0010-statistika-i-pohvala.md) | Statistika i pohvala |
 | [ADR-0011](decisions/ADR-0011-webkit-smoke-u-ci.md) | WebKit smoke u CI |
 | [ADR-0012](decisions/ADR-0012-racemachine-idle-i-tipovi-u-core.md) | `idle` faza staze; `SfxName`/`RecognizerError` u core |
+| [ADR-0013](decisions/ADR-0013-krupna-staza-i-kamera.md) | Krupna staza: razmera po orijentaciji, kamera prati auto |

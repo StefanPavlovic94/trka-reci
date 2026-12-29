@@ -476,6 +476,47 @@ tasks:
       - docs/prd/11-isporuka-provera.md
     depends_on: [T-001]
 
+  - key: T-044
+    milestone: M2
+    title: Krupna staza — razmera po orijentaciji i kamera koja prati auto
+    type: refactor
+    size: M
+    description: |
+      Izmena plana #1 (zahtev vlasnika), prema ADR-0013 i docs/architecture.md §10. Na uspravnom telefonu staza iz
+      T-011 je tanka traka, a Kiki je širok ~12 % ekrana. Staza postaje "svet" koji kamera prati:
+      - src/ui/components/camera.ts: čista funkcija `camera({ width, height }, position) → { scale, x, y }` i
+        konstante CAR_SCREEN_FRACTION (uspravno cilj 0,45 / min 0,40; položeno cilj 0,28 / min 0,25) i CAR_SCREEN_X
+        (~0,35). scale se smanjuje samo ako pojas oblačić + auto + put ne staje u visinu prozora. Unit testovi.
+      - src/ui/components/trackLayout.ts: prilagodi geometriju sveta tako da minimumi važe na podržanim viewport-ima
+        (uspravno 360×740…430×932 i 768×1024, položeno 740×360…932×430 i 1024×768): po potrebi veći razmak
+        zastavica, niži jarboli/baner cilja, prostor za oblačić iznad auta (konstante BUBBLE_SIZE i sl.).
+        trackLayout() i dalje vraća 7 rastućih x-pozicija (0 start, 1..5 zastavice, 6 cilj).
+      - Track.tsx crta pozadinu (nebo, brda, trava, put sa isprekidanom linijom) i levo od starta i desno od cilja
+        dovoljno daleko da prozor kamere nikad ne pokaže prazninu.
+      - src/ui/components/RaceStage.tsx (+ .css): props { position, raisedFlags, carState, carNumber, carName,
+        bubble?: ComponentChildren }. Prozor race-viewport (ceo ekran staze, overflow hidden), sloj sveta race-world
+        pomeren transform-om iz camera(), race-car pozicioniran transform-om u svetu (data-position), slot za
+        oblačić iznad auta (prati auto). Promena position → ista CSS tranzicija na autu i svetu (trajanje kao prop
+        driveMs, podrazumevano TIMING.driveMs); veličina prozora preko ResizeObserver-a (promena orijentacije samo
+        preračunava kameru). U uspravnom položaju ispod puta ostaje trava (mesto za palac iz T-020).
+      - RaceScreen (statično) koristi RaceStage sa position 0.
+      - e2e/race.spec.ts: zameni provere iz T-011 "sve zastavice i cilj su na ekranu" i "staza drži 5:2 i staje u
+        širinu" novim proverama iz kriterijuma; ostale provere (preusmeravanje, bez teksta, inline SVG, bez
+        horizontalnog skrola) ostaju.
+    acceptance_criteria:
+      - "Unit (camera): za 412×915 i 360×740 auto zauzima ≥ 40 % širine prozora, za 915×412 i 740×360 ≥ 25 %; za svaku poziciju 0..6 centar auta je na CAR_SCREEN_X·width (±1 px) i auto je ceo unutar prozora."
+      - "Unit (camera): za svaku poziciju 0..5 sledeća pozicija (zastavica ili cilj) je unutar prozora, a za 412×915 ni na jednoj poziciji 0..6 svih 5 zastavica nisu istovremeno unutar prozora."
+      - "E2E na 412×915: boundingBox car je širok ≥ 0,40 × 412 px, ceo u viewport-u, flag-1 je u viewport-u, a bar jedna od flag-4/flag-5/finish-line je van viewport-a (kamera, ne cela staza)."
+      - "E2E na 915×412: boundingBox car je širok ≥ 0,25 × 915 px, ceo u viewport-u, i flag-1 (ceo jarbol sa zastavicom) je u viewport-u."
+      - "E2E u oba položaja: nema horizontalnog ni vertikalnog skrola stranice, ekran staze nema praznih (nepopunjenih) delova — race-viewport pokriva ceo viewport, a race-world prekriva ceo race-viewport."
+      - "E2E: promena viewport-a 412×915 → 915×412 na otvorenoj stazi preračuna kameru (auto ≥ 25 % širine i ceo u viewport-u) bez reload-a."
+      - "Komponentni test RaceStage: za position 3 race-car ima data-position='3', a race-world ima transform izračunat iz camera() za zadatu veličinu prozora; prosleđeni bubble se renderuje iznad auta unutar race-world."
+      - "Sva grafika ostaje inline SVG, ekran staze nema vidljiv tekst (postojeći e2e test prolazi)."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/09-zvuk-grafika.md
+    depends_on: [T-011]
+
   - key: T-018
     milestone: M2
     title: Igriva staza — povezivanje RaceScreen sa kontrolerom
@@ -483,10 +524,12 @@ tasks:
     size: M
     description: |
       RaceScreen kreira raceController (servisi iz AppServices) pri ulasku i dispose pri izlasku, i prikazuje
-      stanje prema docs/architecture.md §10: Bubble iznad auta sa slikom reči (emoji ili media slika; bez teksta,
-      data-testid bubble; dodir → BUBBLE_TAP), mapiranje faze na stanje auta (talking/listening/driving),
-      vožnja auta do sledeće zastavice CSS transition-om trajanja TIMING.driveMs (skalirano timeScale-om),
-      podizanje zastavice, kratke konfete (src/ui/components/Confetti.tsx, SVG/CSS, ~1 s). Koren ima atribute
+      stanje prema docs/architecture.md §10 kroz RaceStage (T-044, ADR-0013): veliki Bubble u slotu iznad auta sa
+      slikom reči (src/ui/components/Bubble.tsx; emoji ili media slika koja zauzima većinu oblačića; bez teksta,
+      data-testid bubble; širok ≥ 0,7 × širina auta; dodir → BUBBLE_TAP), mapiranje faze na stanje auta
+      (talking/listening/driving), vožnja auta do sledeće zastavice promenom position na RaceStage — auto i kamera
+      prelaze istom tranzicijom trajanja TIMING.driveMs (skalirano timeScale-om), staza klizi a auto ostaje krupan
+      na ekranu, podizanje zastavice, kratke konfete (src/ui/components/Confetti.tsx, SVG/CSS, ~1 s). Koren ima atribute
       data-phase, data-flag-index, data-attempt, data-input-mode. Dodir na kartu staze poziva sfx.unlock() i
       warm-up sinteze (§11.6). E2E: cela staza sa 5 uspeha prepoznavanjem.
     acceptance_criteria:
@@ -496,11 +539,14 @@ tasks:
       - "E2E: __fakeSpeech.spoken sadrži izgovorenu reč za svaku zastavicu; rezultat izgovoren dok je data-phase='speaking' ne podiže zastavicu."
       - "E2E: dodir na bubble u stanju slušanja ponovo izgovara istu reč (spoken raste) bez promene data-attempt."
       - "Bubble prikazuje sliku reči (emoji/slika) bez teksta reči."
+      - "E2E na 412×915 i 915×412: u svakoj fazi listening tokom cele staze bubble je ceo u viewport-u, iznad auta (donja ivica bubble ≤ gornja ivica car + 4 px), horizontalno preklapa centar auta i širok je ≥ 0,7 × širina car; car je širok ≥ 40 % (uspravno) odnosno ≥ 25 % (položeno) širine viewport-a."
+      - "E2E na 412×915: kada flag-N postane podignuta i auto stigne na poziciju N, car i flag-N+1 (za N=5 finish-line) su u viewport-u (kamera je pratila auto)."
     prd_refs:
       - docs/prd/04-staza.md
       - docs/prd/08-prepoznavanje-govora.md
+      - docs/prd/09-zvuk-grafika.md
       - docs/prd/11-isporuka-provera.md
-    depends_on: [T-011, T-015, T-016, T-017]
+    depends_on: [T-011, T-015, T-016, T-017, T-044]
 
   - key: T-019
     milestone: M2
@@ -508,7 +554,8 @@ tasks:
     type: feature
     size: S
     description: |
-      Posle 5. zastavice auto prolazi kroz karirani cilj (driveTo 6), prikazuje se Trophy
+      Posle 5. zastavice auto prolazi kroz karirani cilj (driveTo 6; RaceStage prelaz trajanja TIMING.finishMs,
+      kamera prati auto do cilja — ADR-0013), prikazuje se Trophy
       (src/ui/components/Trophy.tsx, SVG, data-testid trophy) uz fanfaru i pohvalu, i veliko dugme kućica
       (go-home) vodi na #/. Napredak je sačuvan (controller completeRace), pa početni ekran prikazuje sledeću
       stazu otključanu. Mesto za prikaz nove nagrade (reward-new) ostaje prazno do T-029.
@@ -518,6 +565,7 @@ tasks:
       - "E2E: posle reload-a l2 je i dalje otključan."
       - "Fanfara (sfx fanfare) i pohvala sa imenom auta se pokreću na cilju (proverljivo preko __fakeSpeech.spoken koji sadrži 'Kiki')."
       - "Ponovna vožnja l1 posle završetka radi i ne zaključava l2."
+      - "E2E na 412×915: kad auto stigne na cilj (data-position='6'), kamera ga je pratila — car i finish-line su u viewport-u, a trophy i go-home su vidljivi i ne zaklanja ih staza."
     prd_refs:
       - docs/prd/04-staza.md
       - docs/prd/11-isporuka-provera.md
@@ -930,13 +978,14 @@ tasks:
     size: M
     description: |
       Doterivanje prema PRD §3.2 i §6: auto se lagano njiše dok govori, treptanje očiju, farovi pulsiraju u
-      slušanju (≤ 1 Hz), gume se vrte tokom vožnje, glatka vožnja 1–2 s sa blagim ubrzanjem/usporenjem,
+      slušanju (≤ 1 Hz), gume se vrte tokom vožnje, glatka vožnja 1–2 s sa blagim ubrzanjem/usporenjem pri
+      kojoj kamera (RaceStage, ADR-0013) prati auto istom krivom i trajanjem (auto ne poskakuje na ekranu),
       animacija podizanja zastavice, konfete (kratko, šarene, SVG/CSS), prolazak kroz karirani cilj i pojava
       pehara; zvuci: motor koji raste usklađen sa vožnjom, tink pri zastavici, radosni zvuk sa konfetama,
       fanfara na cilju, umerena jačina. `prefers-reduced-motion` smanjuje pokrete. Bez treperenja jačeg od
       blagog pulsa.
     acceptance_criteria:
-      - "Vožnja do zastavice traje između 1 i 2 s (TIMING.driveMs) i koristi CSS transform (ne top/left)."
+      - "Vožnja do zastavice traje između 1 i 2 s (TIMING.driveMs) i koristi CSS transform (ne top/left); race-car i race-world imaju isto transition-duration i transition-timing-function."
       - "Nijedna animacija u dečjem delu nema frekvenciju veću od 1 Hz za promenu svetline/boje (pregled CSS-a; test proverava animation-duration ≥ 1s za puls klase)."
       - "Sa emulacijom prefers-reduced-motion (Playwright) njihanje i konfete su isključeni, a igra i dalje radi."
       - "Konfete nestaju za ≤ 1,5 s i ne blokiraju dodir (pointer-events: none)."
@@ -974,18 +1023,22 @@ tasks:
     type: feature
     size: S
     description: |
-      Responzivni raspored svih ekrana: staza se prilagođava širini (Track viewBox), u uspravnom položaju staza
-      zauzima gornji deo a kontrole (palac) ostaju u donjem levom uglu, u položenom staza zauzima ceo ekran;
-      početni ekran slaže mape staza u 2×2 (uspravno) ili 1×4 (položeno). 100dvh i safe-area insets (§11.6).
-      Promena orijentacije usred vožnje ne prekida igru.
+      Responzivni raspored svih ekrana. Staza: krupna staza sa kamerom iz T-044 (ADR-0013) — proveri i doradi da
+      u oba položaja auto ostaje krupan (≥ 40 % širine uspravno, ≥ 25 % položeno), da se palac (dole levo),
+      zupčanik (gore desno), MicBanner, oblačić, pehar i dugme kućica ne preklapaju sa autom i oblačićem, i da
+      safe-area insets ne seku oblačić ni kontrole. Početni ekran slaže mape staza u 2×2 (uspravno) ili 1×4
+      (položeno). 100dvh i safe-area insets (§11.6). Promena orijentacije usred vožnje ne prekida igru (kamera se
+      samo preračuna).
     acceptance_criteria:
-      - "E2E na 412×915 i 915×412: početni ekran, staza i garaža nemaju horizontalni ni vertikalni skrol, i auto, sve zastavice, cilj i palac su u viewport-u."
-      - "E2E: promena viewport-a iz uspravnog u položeno usred vožnje (posle 2 podignute zastavice) zadržava data-flag-index i igra se završava normalno."
+      - "E2E na 412×915 i 915×412: početni ekran, staza i garaža nemaju horizontalni ni vertikalni skrol; na stazi su auto, oblačić, sledeća zastavica, palac i zupčanik u viewport-u (ne traži se da su sve zastavice vidljive)."
+      - "E2E na 412×915, 360×740, 915×412 i 740×360: tokom cele staze car je širok ≥ 40 % (uspravno) odnosno ≥ 25 % (položeno) širine viewport-a, a boundingBox-ovi parent-confirm i parent-gear se ne seku sa car ni sa bubble."
+      - "E2E: promena viewport-a iz uspravnog u položeno usred vožnje (posle 2 podignute zastavice) zadržava data-flag-index, auto ostaje ceo u viewport-u i ≥ 25 % širine, i igra se završava normalno."
       - "Na širini 320 px sve dodirne površine dečjeg dela su i dalje ≥ 64 px."
       - "manifest orientation je 'any' (nema zaključavanja orijentacije)."
     prd_refs:
       - docs/prd/09-zvuk-grafika.md
       - docs/prd/03-pocetni-ekran.md
+      - docs/prd/04-staza.md
     depends_on: [T-038]
 
   - key: T-041
