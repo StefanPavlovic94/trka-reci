@@ -127,6 +127,11 @@
 }
 
 @media (orientation: landscape) {
+  /* Kiki stands at ~35 % of the width: the strip goes to the right of him. */
+  .race__mic {
+    left: 52%;
+  }
+
   .race__finish {
     left: 55%;
     bottom: 0;

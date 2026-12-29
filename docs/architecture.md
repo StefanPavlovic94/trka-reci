@@ -827,6 +827,15 @@ Hash router (`#/...`, ADR-0002). Rute:
   `navigate('#/', { replace: true })` (gest nazad na početnom ekranu ne pokreće ponovo završenu vožnju). Izlaskom se
   ekran demontira i vožnja se gasi (`dispose`), a započet upis napretka se završava. Raspored: uspravno sloj stoji
   gore, na nebu iznad auta; položeno desno od auta (auto je na ~35 % širine), pa pehar i dugme ne zaklanjaju Kikija.
+- **Roditeljska potvrda i mikrofon** (T-020): dugme palca `parent-confirm` (`aria-label` "Potvrdi pokušaj", SVG palac
+  `ThumbUpIcon`) stoji dole levo (`safe-area` + 12 px, 72 px, `opacity` 0,6) i poziva `controller.confirm()`
+  (`PARENT_CONFIRM`); na cilju (`finished`) se ne prikazuje. `MicBanner` (`ui/components/MicBanner.tsx`, prop `show` =
+  `raceState.micNotice`) je traka `mic-banner` (`role="status"`, bez modala i bez blokiranja dodira ispod) sa tekstom
+  `strings.race.micBanner` — jedini tekst na stazi, namenjen roditelju. Stoji pri dnu desno od palca (uspravno), odnosno
+  desno od auta (položeno, od 52 % širine), pa ne pokriva ni palac ni Kikija. Nestaje posle `MIC_BANNER_MS` = 6000 ms
+  **realnog** vremena (ne `timeScale` — tekst mora da se pročita) ili dodirom i ne vraća se tokom iste vožnje
+  (`micNotice` ostaje `true`). Sa `micEnabled=false` staza je od početka `confirmOnly` (faza `waitingConfirm`, bez
+  tajmera), recognizer se ne startuje i traka se ne prikazuje.
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
 
