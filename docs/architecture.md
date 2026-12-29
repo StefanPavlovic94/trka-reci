@@ -297,6 +297,10 @@ Reči (id = `<nivo>-<ascii tekst bez razmaka i crtica>`, npr. `l1-bibip`, `l4-au
 | l4 | daj vode | 💧🤲 | daj ode, da vode, aj vode, daj voe |
 | l4 | još gas | ⛽⛽ | jos ga, jo gas, os gas, gas |
 
+API modula: `LEVELS: readonly Level[]`, `getLevel(id): Level` (baca grešku za nepoznat id),
+`nextLevel(id): Level | undefined` (sledeći po `order`; posle `l4` → `undefined`), `DEFAULT_WORDS: readonly Word[]`
+(zamrznuto — pre izmene napraviti kopiju; `order` 0..n-1 po nivou).
+
 Seed (`storage/seed.ts`): pri pokretanju, ako `meta.seeded` ne postoji, upiši sve
 podrazumevane reči, `Progress` (`['l1']`, 0) i `Garage` (prazan, `horn: 'horn-basic'`).
 Obrisane podrazumevane reči se **ne** vraćaju pri sledećem pokretanju.
@@ -581,6 +585,10 @@ katalog ne potroši; posle toga pehar bez nove nagrade):
 ### 9.5 Podešavanja (`settings`)
 `DEFAULT_SETTINGS`, `sanitizeSettings(unknown): Settings` (clamp `maxAttempts` 1–5, `carNumber` 0–99,
 `pin` mora `^\d{4,6}$` inače "1234", `carName` prazan → "Kiki", trim stringova, max 20 znakova za imena).
+Precizno: ulaz koji nije objekat (null, string, niz…) → kopija `DEFAULT_SETTINGS`; svako nedostajuće ili
+neispravno polje (pogrešan tip, nepoznata `sensitivity`) → njegova podrazumevana vrednost; brojevi se zaokružuju
+(`Math.round`) pa ograničavaju, `NaN`/`Infinity`/string → podrazumevano; imena se skraćuju po kodnim tačkama
+(emoji se ne cepa); PIN se trimuje pre provere; nepoznata polja se odbacuju.
 
 ---
 
