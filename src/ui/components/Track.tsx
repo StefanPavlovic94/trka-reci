@@ -3,6 +3,7 @@
 // its proportions (viewBox + preserveAspectRatio) and scales to the width of its container.
 import { Flag } from './Flag';
 import {
+  FINISH_POSITION,
   FLAG_BASE_Y,
   FLAG_COUNT,
   ROAD_BOTTOM,
@@ -115,7 +116,7 @@ function Finish({ x }: { x: number }) {
 export function Track({ raisedFlags = 0 }: TrackProps) {
   const positions = trackLayout();
   const flagXs = positions.slice(1, FLAG_COUNT + 1);
-  const finishX = positions[FLAG_COUNT + 1];
+  const finishX = positions[FINISH_POSITION];
 
   return (
     <svg
