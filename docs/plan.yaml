@@ -1,0 +1,1052 @@
+milestones:
+  - key: M1
+    title: Osnova
+    goal: >-
+      Pokretljiv kostur (Vite + Preact + TS) sa CI-jem, verify.sh i Pages deploy-em; čista logika igre
+      (model, podrazumevani sadržaj, normalizacija, poređenje reči, izbor reči, statistika, otključavanje,
+      reducer toka staze) pokrivena unit testovima; početni ekran i statična staza sa autom Kiki.
+  - key: M2
+    title: Igra
+    goal: >-
+      Kompletna igriva staza: trajno skladište, portovi za govor i audio, sinteza ili snimak, prepoznavanje,
+      pokušaji, roditeljska potvrda, odbijen mikrofon, cilj sa peharom i otključavanje sledeće staze,
+      sve pokriveno e2e testovima sa lažnim prepoznavanjem.
+  - key: M3
+    title: Roditeljski deo
+    goal: >-
+      Roditeljska kapija (držanje + PIN) na početnom ekranu i stazi, upravljanje rečima po nivoima
+      (tekst, slika, snimak glasa, lista za prolaz, preuređivanje), podešavanja i ekran O igri.
+  - key: M4
+    title: Nagrade i napredak
+    goal: >-
+      Nagrade po završenoj vožnji i garaža za ukrašavanje auta, statistika napretka (danas/ukupno),
+      backup .trka.json (izvoz/uvoz) i uvoz .gtb iz Govornog trenera.
+  - key: M5
+    title: Doterivanje
+    goal: >-
+      PWA i offline rad, završne animacije i zvuci, pristupačnost, uspravna i položena orijentacija,
+      provera privatnosti, WebKit smoke u CI i dokumentacija; MVP pokriva sve obavezne zahteve PRD-a.
+
+tasks:
+  # ---------------------------------------------------------------- M1
+  - key: T-001
+    milestone: M1
+    title: Kostur projekta, CI i scripts/verify.sh
+    type: infra
+    size: M
+    description: |
+      Postavi kostur prema docs/architecture.md §2, §3, §13, §14:
+      - package.json (Node 22, npm, commitovan package-lock.json) sa skriptama: dev, build (prebuild prazan
+        za sada), preview, lint (eslint --max-warnings 0 + prettier --check), format, typecheck (tsc --noEmit),
+        test (vitest run --coverage), e2e (playwright test).
+      - Vite + @preact/preset-vite, `base: '/trka-reci/'`; tsconfig strict; index.html sa `lang="sr-Latn-RS"`,
+        `<div id="app">` i viewport meta; src/main.tsx renderuje privremeni <App> (prazan ekran sa crvenom
+        pozadinom garaže je dovoljan) iz src/app/App.tsx.
+      - ESLint flat config (typescript-eslint, eslint-plugin-react-hooks) + Prettier (§14). Pravilo
+        `no-restricted-imports` koje zabranjuje da `src/core/**` uvozi iz platform/storage/game/ui/app.
+      - Vitest (node env podrazumevano; happy-dom za *.test.tsx), coverage v8 sa include `src/core/**`
+        i pragom 90 % linija (prag ne sme da obori build dok core nema fajlova).
+      - Playwright config prema §13.3: webServer = build + preview na 4173, baseURL
+        http://localhost:4173/trka-reci/, projekat chromium sa devices['Pixel 7'],
+        launchOptions.executablePath iz PW_CHROMIUM_PATH ako je postavljen, serviceWorkers 'block'.
+        Smoke test e2e/smoke.spec.ts: stranica se učita i #app je vidljiv.
+      - scripts/verify.sh tačno kao u §13.4 (izvršiv, sam postavlja PW_CHROMIUM_PATH ako postoji
+        /opt/pw-browsers/chromium). NE pokretati `npx playwright install` lokalno.
+      - .github/workflows/ci.yml prema §13.5 (pull_request + push na develop): npm ci, lint, typecheck,
+        test, build, `npx playwright install --with-deps chromium`, e2e, upload playwright-report pri padu.
+      - .gitignore (node_modules, dist, coverage, playwright-report, test-results, public/generated).
+      - Jedan trivijalan unit test (npr. src/app/App.test.tsx da se renderuje) da Vitest ima šta da pokrene.
+    acceptance_criteria:
+      - "`scripts/verify.sh` se lokalno završava sa exit 0 (install, lint, typecheck, unit, build, e2e smoke)."
+      - "verify.sh postavlja PW_CHROMIUM_PATH=/opt/pw-browsers/chromium kada taj fajl postoji i nije već postavljen."
+      - "`npm run build` daje dist/index.html u kome su putanje do asset-a sa prefiksom /trka-reci/."
+      - "playwright.config.ts koristi process.env.PW_CHROMIUM_PATH kao executablePath kad je postavljen, inače podrazumevani browser."
+      - "ci.yml se pokreće na pull_request i izvršava lint, typecheck, unit, build i e2e (sa instalacijom Chromium-a)."
+      - "ESLint prijavljuje grešku ako fajl u src/core uvozi iz src/ui (proverljivo privremenim fajlom ili testom lint pravila)."
+      - "U repou nema imena deteta, analitike ni spoljnih skripti/fontova."
+    prd_refs:
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/11-isporuka-provera.md
+      - docs/prd/12-milestones.md
+    depends_on: []
+
+  - key: T-002
+    milestone: M1
+    title: GitHub Pages deploy na push u develop
+    type: infra
+    size: S
+    description: |
+      Dodaj .github/workflows/deploy.yml prema docs/architecture.md §13.5: on push na develop i
+      workflow_dispatch; permissions contents: read, pages: write, id-token: write; concurrency grupa
+      "pages"; job build (checkout, setup-node 22 sa cache, npm ci, npm run build,
+      actions/upload-pages-artifact sa path dist) i job deploy (actions/deploy-pages, environment
+      github-pages, url iz outputa). Dodaj u README.md kratku sekciju "Deploy" sa ručnim preduslovom
+      (Settings → Pages → Source = GitHub Actions) i URL-om https://<owner>.github.io/trka-reci/.
+    acceptance_criteria:
+      - "deploy.yml postoji, okida se na push u develop i na workflow_dispatch, i koristi actions/upload-pages-artifact + actions/deploy-pages."
+      - "Workflow ima tačno potrebne permissions (pages: write, id-token: write, contents: read) i concurrency grupu."
+      - "Build u deploy job-u koristi isti `npm run build` kao CI (base /trka-reci/)."
+      - "YAML je validan (npr. provera actionlint-om ili `npx yaml-lint`/python yaml load u testu ili ručno navedeno u PR-u)."
+      - "README.md opisuje ručni preduslov za Pages."
+    prd_refs:
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/11-isporuka-provera.md
+      - docs/prd/12-milestones.md
+    depends_on: [T-001]
+
+  - key: T-003
+    milestone: M1
+    title: Domenski model, podrazumevani sadržaj nivoa i podešavanja
+    type: feature
+    size: S
+    description: |
+      - src/core/model.ts: svi tipovi iz docs/architecture.md §5.1.
+      - src/core/content/defaultContent.ts: LEVELS (4 nivoa, tabela §5.3) i DEFAULT_WORDS (sve reči sa
+        emoji i listama "dovoljno za prolaz" iz §5.3, stabilni id-jevi `<nivo>-<ascii>`; order 0..n-1 po nivou).
+        Funkcije `getLevel(id)`, `nextLevel(id)`.
+      - src/core/settings/settings.ts: DEFAULT_SETTINGS i sanitizeSettings prema §9.5.
+      - Unit testovi.
+    acceptance_criteria:
+      - "LEVELS ima tačno 4 nivoa (l1..l4) sa nazivima, bojama, matchMode i stretchTts iz tabele §5.3; samo l1 ima matchMode 'sounds', stretchTts je true za l1 i l2."
+      - "DEFAULT_WORDS sadrži tačno reči iz PRD-a po nivoima (l1: 6, l2: 6, l3: 8, l4: 5), svaka sa emoji slikom i nepraznom listom za prolaz."
+      - "Liste za prolaz uključuju primere iz PRD-a: auto → au, ato, aut; tata → ta, tat, ata; voda → oda, vo, voa."
+      - "Id-jevi reči su jedinstveni i stabilni (test snapshot liste id-jeva)."
+      - "DEFAULT_SETTINGS = { carName 'Kiki', carNumber 7, childName '', sensitivity 'medium', maxAttempts 3, micEnabled true, pin '1234' }."
+      - "sanitizeSettings: maxAttempts se ograničava na 1–5, carNumber na 0–99, neispravan PIN (ne 4–6 cifara) → '1234', prazan carName → 'Kiki', nepoznat ulaz (null, string) → DEFAULT_SETTINGS."
+    prd_refs:
+      - docs/prd/07-nivoi.md
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/02-ogranicenja.md
+    depends_on: [T-001]
+
+  - key: T-004
+    milestone: M1
+    title: Normalizacija teksta, transliteracija i Levenštajn
+    type: feature
+    size: S
+    description: |
+      src/core/text/normalize.ts i src/core/text/levenshtein.ts prema docs/architecture.md §7.1:
+      `normalize` (ćirilica → latinica, mala slova, đ → dj, bez dijakritika, crtice/interpunkcija → razmak,
+      sažimanje razmaka, trim), `collapseRepeats`, `compact`, `levenshtein(a,b)`, `similarity(a,b)`
+      (1 − lev / max dužina; dva prazna stringa → 1), i `stretchForTts(text)` (razvlači glas za sintezu na
+      nivoima 1–2: ponovljeni suglasnik r/m se produži na 5 ponavljanja, npr. "brrrm" → "brrrrrm";
+      reč bez ponavljanja dobija utrostručen poslednji samoglasnik, npr. "bum" → "buuum", "ide" → "ideee").
+      Tabelarni unit testovi.
+    acceptance_criteria:
+      - "normalize('Ауто иде!') === 'auto ide' i normalize('Кућа') === 'kuca'; normalize('Ђак') === 'djak'."
+      - "normalize('Kuća, ČAŠA; žaba.') === 'kuca casa zaba'; normalize('bi-bip') === 'bi bip'; višestruki razmaci se sažimaju."
+      - "collapseRepeats('brrrrm') === 'brm', collapseRepeats('biiip') === 'bip'; compact('tu tu') === 'tutu'."
+      - "levenshtein('auto','ato') === 1, levenshtein('', 'abc') === 3; similarity('maca','maka') === 0.75."
+      - "stretchForTts('brrrm') === 'brrrrrm' i stretchForTts('bum') === 'buuum'."
+      - "Pokrivenost linija za src/core/text ≥ 90 %."
+    prd_refs:
+      - docs/prd/08-prepoznavanje-govora.md
+      - docs/prd/07-nivoi.md
+      - docs/prd/02-ogranicenja.md
+    depends_on: [T-001]
+
+  - key: T-005
+    milestone: M1
+    title: Poređenje prepoznatog govora sa reči (matcher)
+    type: feature
+    size: M
+    description: |
+      src/core/matching/matcher.ts: `matchWord(input): MatchResult` tačno prema docs/architecture.md §7.2–§7.4
+      i ADR-0009: kandidati iz svih alternativa (ceo tekst, svaka reč, svaki par susednih reči), odbacivanje
+      kandidata kraćih od 2 slova (pre collapseRepeats), ciljevi = tekst reči + liste za prolaz, pravila
+      R1–R4 sa pragovima po osetljivosti, provera u normalnom i compact obliku, matchMode 'sounds' = uvek
+      tolerantno + collapseRepeats na oba. Tabelarni testovi po pravilu i osetljivosti (granični slučajevi
+      tačno na pragu i odmah ispod).
+    acceptance_criteria:
+      - "R1: 'auto' prolazi za alternativu 'evo auto ide' (kandidat sadrži cilj) na svim osetljivostima."
+      - "R2: 'aut' prolazi za 'auto' na medium (3 ≥ 0,6·4) i strict (3 ≥ 0,75·4); 'au' prolazi samo tolerant po R2 (ali prolazi uvek kao stavka liste 'au')."
+      - "R3 (reč bez liste za prolaz): za cilj 'lopta' kandidat 'kopta' prolazi na medium i tolerant (lev 1, sim 0,8 ≥ 0,78) sa rule 'R3', a na strict ne prolazi (0,8 < 0,84; R2 ne važi jer se prva dva slova razlikuju)."
+      - "R3: za cilj od 6+ slova lev 2 prolazi na medium/tolerant kad je sim dovoljna, a na strict ne prolazi."
+      - "R4 se testira izolovano (kandidat sa drugačija prva dva slova i lev > D): cilj od 20 slova sa lev 3 (sim 0,85) prolazi medium i tolerant sa rule 'R4', ne prolazi strict (0,85 < 0,86); pragovi za ciljeve ≤ 4 slova (0,9/0,85/0,8) postoje kao konstante i imaju test."
+      - "Kandidat od 1 slova se odbacuje ('a' ne prolazi za 'aaa'), ali 'aaa' i 'aaaa' prolaze za 'aaa' na nivou 1."
+      - "Nivo 1 (matchMode 'sounds'): 'brrrrm' i 'brm' prolaze za 'brrrm', 'biiip' prolazi za 'bi-bip' (lista 'bip'); pravila su tolerantna i kada je podešeno strict."
+      - "Ćirilični ulaz 'ауто' prolazi za 'auto'; 'bibip' prolazi za 'bi-bip' (compact oblik)."
+      - "Kandidati se uzimaju iz svih alternativa (uspeh i kad tek 4. alternativa sadrži reč) i iz parova reči ('crveni auto' iz 'evo crveni auto ide')."
+      - "Reč koja nije slična ('mama' za cilj 'lopta') ne prolazi ni na tolerant; rezultat sadrži candidate, target i rule pri uspehu."
+    prd_refs:
+      - docs/prd/08-prepoznavanje-govora.md
+      - docs/prd/07-nivoi.md
+    depends_on: [T-003, T-004]
+
+  - key: T-006
+    milestone: M1
+    title: Statistika i izbor reči za vožnju
+    type: feature
+    size: M
+    description: |
+      - src/core/stats/stats.ts prema docs/architecture.md §9.4 i ADR-0010: `localDate(ms)` ('YYYY-MM-DD'
+        lokalno), `applyStat(bucket|undefined, wordId, date, kind, atIso)` → novi bucket,
+        `aggregate(buckets, today)` → { today, total } (WordStats po reči), `totalsByWord(buckets)`.
+      - src/core/race/wordPicker.ts prema §9.1: `pickRaceWords(words, totals, rng)`.
+      - Pomoćni seeded rng za testove (npr. mulberry32 u src/core/race/rng.ts).
+    acceptance_criteria:
+      - "applyStat sa 'shown' povećava samo shown; 'recognized'/'confirmed' povećava odgovarajući brojač i postavlja lastSuccessAt."
+      - "aggregate vraća za 'today' samo bucket-e današnjeg datuma, a za 'total' zbir svih dana; lastSuccessAt u total je najnoviji."
+      - "pickRaceWords sa ≥ 5 reči vraća 5 različitih reči, uvek uključuje reči sa najmanje uspeha (test: 6 reči, jedna sa 10 uspeha → ta nije izabrana)."
+      - "pickRaceWords sa 2–4 reči vraća 5 reči bez iste reči dvaput zaredom (provereno za 1000 seed-ova)."
+      - "pickRaceWords sa 1 reči vraća tu reč 5 puta; sa 0 reči vraća []."
+      - "Isti seed daje isti rezultat (determinizam)."
+    prd_refs:
+      - docs/prd/07-nivoi.md
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/08-prepoznavanje-govora.md
+    depends_on: [T-003]
+
+  - key: T-007
+    milestone: M1
+    title: Pravila otključavanja staza
+    type: feature
+    size: S
+    description: |
+      src/core/progress/progress.ts prema docs/architecture.md §9.2: DEFAULT_PROGRESS (['l1'], 0),
+      `completeRace(progress, levelId)`, `setUnlocked(progress, levelId, unlocked)`,
+      `isPlayable(progress, levelId, wordCount)`. Unit testovi.
+    acceptance_criteria:
+      - "completeRace(l1) otključava l2 i povećava completedRaces; completeRace(l4) ne otključava ništa novo ali povećava brojač."
+      - "Ponovni completeRace istog nivoa ne duplira id u unlockedLevelIds."
+      - "setUnlocked može otključati l3 bez l2 i ponovo zaključati l3; l1 se ne može zaključati."
+      - "isPlayable je false za zaključan nivo i za nivo sa 0 reči, true za otključan nivo sa ≥ 1 reči."
+    prd_refs:
+      - docs/prd/07-nivoi.md
+      - docs/prd/04-staza.md
+    depends_on: [T-003]
+
+  - key: T-008
+    milestone: M1
+    title: Reducer toka staze (raceMachine)
+    type: feature
+    size: M
+    description: |
+      src/core/race/raceMachine.ts: `initRace`, `raceReducer`, `TIMING` i tipovi tačno prema
+      docs/architecture.md §8 (pravila 1–13) i ADR-0008. Reducer je čist; poziva matchWord iz T-005.
+      Pohvale prema ADR-0010 (rotacija "Bravo!", "Super!", "Tako je!", ime deteta ako je uneto).
+      Unit test za svako pravilo prelaza i za ignorisane kombinacije.
+    acceptance_criteria:
+      - "START daje phase 'speaking', attempt 1 i efekte recordStat shown + speakWord(slow=false) za prvu reč."
+      - "SPEECH_ENDED u mic modu → 'gap' + startTimer gap 600; TIMER gap → 'listening' + startListening + startTimer silence 8000."
+      - "RESULT van faze 'listening' (npr. dok auto govori ili u 'gap') ne menja stanje i ne daje efekte."
+      - "RESULT sa poklapanjem → 'advancing', efekti uključuju recordStat recognized, sfx engine, speakPhrase, driveTo(flagIndex+1), stopListening."
+      - "Interim RESULT bez poklapanja restartuje silence timer; finalni RESULT bez poklapanja ili TIMER silence je neuspeli pokušaj."
+      - "Sa maxAttempts=3: posle 3 neuspela pokušaja sledi speakWord(slow=true) u 'speakingFinal', a SPEECH_ENDED daje sfx engineSoft + driveTo bez confetti, bez recordStat uspeha."
+      - "Sa maxAttempts=1 već prvi neuspeh vodi u 'speakingFinal'."
+      - "PARENT_CONFIRM u speaking/gap/listening/waitingConfirm/speakingFinal → uspeh sa recordStat confirmed i cancelSpeech; u 'advancing' se ignoriše."
+      - "ADVANCE_DONE posle uspeha daje sfx tink + confetti + sfx joy i prelazi na sledeću zastavicu (recordStat shown za novu reč); posle 5. zastavice → 'finishing' + driveTo(6)."
+      - "FINISH_DONE → 'finished' sa efektima sfx fanfare, completeRace(levelId) i speakPhrase koja sadrži carName."
+      - "BUBBLE_TAP u listening/waitingConfirm ponovo izgovara reč bez povećanja attempt; u speaking se ignoriše."
+      - "MIC_UNAVAILABLE prebacuje u confirmOnly, postavlja micNotice, a iz listening prelazi u waitingConfirm; u confirmOnly SPEECH_ENDED vodi u waitingConfirm bez timera."
+      - "Ime deteta se pojavljuje u speakPhrase samo kad childName nije prazan; nijedan efekat nema 'fail'/'error' zvuk."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/08-prepoznavanje-govora.md
+      - docs/prd/01-svrha.md
+    depends_on: [T-005]
+
+  - key: T-009
+    milestone: M1
+    title: SVG auto Kiki (komponenta Car)
+    type: feature
+    size: M
+    description: |
+      src/ui/components/Car.tsx (+ Car.css) prema docs/architecture.md §10 i PRD §6: originalan crveni
+      trkački auto, zaobljena karoserija #E53935, veliko vetrobransko staklo sa dva prijateljska oka
+      (treptanje CSS animacijom ~svake 4 s), osmeh na braniku, broj na boku (prop number, podrazumevano 7),
+      crne gume, farovi. Props: state ('idle'|'talking'|'listening'|'driving'), number, stripeColor?,
+      sticker? (za sada samo prostor/slot; crtanje nalepnica je T-030), name (aria-label).
+      Stanja: talking = lagano njihanje; listening = farovi svetle i pulsiraju ≤ 1 Hz; driving = gume se vrte;
+      `prefers-reduced-motion` gasi njihanje i rotaciju. Sav crtež u kodu (bez slika). Ne sme ličiti na postojeće
+      likove iz filmova/igara. Komponentni test.
+    acceptance_criteria:
+      - "Car renderuje jedan <svg> sa data-testid='car' i data-state jednakim propu state."
+      - "Broj na boku prikazuje prop number (podrazumevano 7)."
+      - "Za state 'listening' farovi imaju CSS klasu za puls, za 'driving' gume klasu za rotaciju, za 'talking' telo klasu za njihanje (test proverava klase)."
+      - "Kad je zadat stripeColor, traka na karoseriji koristi tu boju; bez njega traka se ne crta."
+      - "SVG ima role='img' i aria-label sa imenom auta."
+      - "Komponenta ne učitava nikakve spoljne resurse (nema <image href> ni url() ka fajlovima)."
+    prd_refs:
+      - docs/prd/09-zvuk-grafika.md
+      - docs/prd/02-ogranicenja.md
+    depends_on: [T-001]
+
+  - key: T-010
+    milestone: M1
+    title: Hash router, App shell i početni ekran
+    type: feature
+    size: M
+    description: |
+      - src/app/router.ts: `parseRoute(hash)` za sve rute iz docs/architecture.md §10 (+ 'notFound' → home),
+        `navigate(path)`, hook `useRoute()` (ADR-0002). Unit testovi za parseRoute.
+      - src/app/services.ts: interfejs AppServices i ServicesContext (za sada sadrži samo ono što postoji;
+        proširuje se u kasnijim taskovima), src/app/state.ts sa signalima settings (DEFAULT_SETTINGS) i
+        progress (DEFAULT_PROGRESS) — trajno čuvanje dolazi u T-012.
+      - src/ui/strings.ts (srpski latinica), src/ui/theme.css (boje, --touch-min: 64px).
+      - src/ui/screens/HomeScreen.tsx: veliki Kiki (Car) u garaži (SVG pozadina garaže), ispod 4 mape staza
+        (mini staza u boji nivoa sa zastavicama, bez teksta), zaključane sive sa katancem
+        (data-testid level-card-<id>, data-locked). Dodir na otključanu → navigate('#/staza/<id>'); na zaključanu
+        ništa. Zupčanik gore desno (data-testid parent-gear) za sada samo prikazan (kapija je T-022).
+        Dodir na auto (home-car) → '#/garaza' (privremeni prazan ekran sa dugmetom nazad).
+      - App.tsx mapira rute na ekrane (privremeni placeholder za još nepostojeće ekrane).
+    acceptance_criteria:
+      - "parseRoute pokriva sve rute iz §10, uključujući parametre (#/staza/l2 → { name: 'race', levelId: 'l2' }) i nepoznate rute → home."
+      - "Početni ekran prikazuje 4 kartice nivoa; l1 je data-locked='false', l2–l4 data-locked='true' sa ikonom katanca."
+      - "E2E: dodir na l1 menja hash u #/staza/l1; dodir na zaključanu karticu ne menja hash."
+      - "Dečji ekran nema vidljiv tekst (e2e: innerText početnog ekrana je prazan ili samo emoji/brojevi), a svi interaktivni elementi imaju aria-label."
+      - "Kartice staza i zupčanik su najmanje 64×64 px (e2e proverava boundingBox)."
+      - "Reload na #/staza/l1 radi (ne daje 404) na preview build-u."
+    prd_refs:
+      - docs/prd/03-pocetni-ekran.md
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/09-zvuk-grafika.md
+    depends_on: [T-003, T-007, T-009]
+
+  - key: T-011
+    milestone: M1
+    title: Statična staza sa autom (Track i RaceScreen)
+    type: feature
+    size: M
+    description: |
+      - src/ui/components/trackLayout.ts: pozicije start/5 zastavica/cilj prema docs/architecture.md §10
+        (unit test).
+      - src/ui/components/Track.tsx: bočni pogled — nebo, brda, asfalt sa isprekidanom linijom, 5 zastavica u
+        različitim bojama (data-testid flag-1..5, data-raised), karirani cilj; prilagođava se širini ekrana
+        (viewBox + preserveAspectRatio). Flag.tsx sa stanjem spuštena/podignuta.
+      - src/ui/screens/RaceScreen.tsx (statično): Track + Car na startu (state idle), koren
+        data-testid race-screen. Nevažeći levelId ili zaključan nivo → preusmeri na #/.
+    acceptance_criteria:
+      - "Na #/staza/l1 prikazuju se staza, 5 zastavica (sve data-raised='false'), karirani cilj i auto na startnoj poziciji."
+      - "trackLayout vraća 7 x-pozicija u rastućem redosledu (start, 5 zastavica, cilj)."
+      - "#/staza/l9 i #/staza/l3 (zaključan) preusmeravaju na #/ (e2e)."
+      - "Staza staje u širinu ekrana i u uspravnom (412×915) i položenom (915×412) viewport-u bez horizontalnog skrolovanja (e2e)."
+      - "Sva grafika je inline SVG; ekran nema vidljiv tekst."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/09-zvuk-grafika.md
+    depends_on: [T-009, T-010]
+
+  # ---------------------------------------------------------------- M2
+  - key: T-012
+    milestone: M2
+    title: Skladište (Repository, IndexedDB, podešavanja, seed)
+    type: feature
+    size: M
+    description: |
+      Prema docs/architecture.md §5.2, §5.4 i ADR-0003:
+      - src/storage/repository.ts (interfejs), memoryRepository.ts, idbRepository.ts (biblioteka idb, baza
+        trka-reci v1, store-ovi words/media/stats/meta sa indeksima), settingsStore.ts (localStorage
+        'trka.settings' + sanitizeSettings), seed.ts (prvo pokretanje).
+      - repository.contract.ts: isti paket testova nad Memory i Idb (fake-indexeddb).
+      - Uvezi u main.tsx/AppServices: repo i settingsStore; state.ts učitava settings i progress pri startu;
+        HomeScreen koristi stvarni progress i broj reči po nivou (nivo bez reči = zaključan).
+    acceptance_criteria:
+      - "Contract testovi prolaze nad MemoryRepository i IdbRepository: CRUD reči, listWords sortirano po order, reorderWords, media put/get/delete, progress/garage get/save sa podrazumevanim vrednostima."
+      - "deleteWord briše i sliku i snimak reči iz media i njenu statistiku."
+      - "addStat akumulira brojače po (wordId, date) i postavlja lastSuccessAt; clearStats briše sve bucket-e."
+      - "replaceAll je atomičan: ako upis ne uspe usred transakcije (simulirano), prethodni podaci ostaju netaknuti."
+      - "Seed pri prvom pokretanju upisuje 25 podrazumevanih reči, progress ['l1'] i prazan garage; obrisana podrazumevana reč se ne vraća posle ponovnog seed poziva."
+      - "settingsStore vraća DEFAULT_SETTINGS za prazan ili pokvaren localStorage i čuva izmene."
+      - "E2E: posle reload-a početni ekran i dalje prikazuje l1 otključan (podaci iz IndexedDB)."
+    prd_refs:
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/06-roditeljski-deo.md
+    depends_on: [T-006, T-007, T-010]
+
+  - key: T-013
+    milestone: M2
+    title: Portovi, Clock, sinteza govora i puštanje snimaka
+    type: feature
+    size: M
+    description: |
+      Prema docs/architecture.md §6 i ADR-0004:
+      - src/platform/ports.ts (svi interfejsi), src/platform/clock.ts (BrowserClock sa timeScale iz
+        window.__TRKA_E2E__), src/platform/speech/speechSynth.ts (izbor glasa sr-RS → sr* → hr*/bs*, rate
+        0.9/0.6, stretch preko stretchForTts, timeout resolve), src/platform/audio/clipPlayer.ts
+        (HTMLAudioElement, slow = playbackRate 0.75 + preservesPitch, revoke URL).
+      - src/platform/fakes/: FakeClock, FakeRecognizer, FakeSynth, FakeClipPlayer, FakeSfx, FakeRecorder.
+      - Proširi AppServices (clock, synth, clipPlayer) i instanciraj u main.tsx.
+    acceptance_criteria:
+      - "BrowserClock.setTimeout množi ms sa window.__TRKA_E2E__.timeScale kad postoji, inače 1 (unit test sa happy-dom)."
+      - "speechSynth bira glas po prioritetu sr-RS → sr* → hr*/bs*; bez glasa postavlja utterance.lang='sr-RS' (unit test sa lažnim speechSynthesis)."
+      - "speak(text,{slow:true}) koristi rate 0.6, normalno 0.9; stretch:true šalje stretchForTts(text)."
+      - "speak resolve-uje na onend, na onerror i posle timeout-a kad onend nikad ne stigne; cancel() poziva speechSynthesis.cancel()."
+      - "clipPlayer.play resolve-uje na 'ended', postavlja playbackRate 0.75 za slow i oslobađa object URL."
+      - "Fake implementacije implementiraju iste interfejse (type-check) i FakeClock.advance(ms) okida dospele callback-ove redom."
+    prd_refs:
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/04-staza.md
+      - docs/prd/07-nivoi.md
+    depends_on: [T-004, T-010]
+
+  - key: T-014
+    milestone: M2
+    title: Adapter za Web Speech prepoznavanje
+    type: feature
+    size: S
+    description: |
+      src/platform/speech/webSpeechRecognizer.ts prema docs/architecture.md §6: SpeechRecognition ili
+      webkitSpeechRecognition, lang 'sr-RS', continuous, interimResults, maxAlternatives 5, automatski restart
+      na 'end' dok nije pozvan stop() (najviše jedan restart po 250 ms), mapiranje grešaka, onResult sa svim
+      alternativama poslednjeg rezultata i isFinal. Unit testovi sa lažnom klasom SpeechRecognition na window.
+      Dodaj u AppServices.
+    acceptance_criteria:
+      - "start() kreira instancu sa lang 'sr-RS', continuous=true, interimResults=true, maxAlternatives=5 i koristi webkitSpeechRecognition kad SpeechRecognition ne postoji."
+      - "Bez ijedne klase supported=false i start() emituje onError('unsupported')."
+      - "Posle 'end' događaja bez stop() adapter ponovo poziva start(); posle stop() ne poziva."
+      - "Greške not-allowed i service-not-allowed → 'not-allowed', network → 'network'; no-speech i aborted se ne prosleđuju."
+      - "onResult dobija niz transkripata svih alternativa poslednjeg rezultata i tačan isFinal."
+      - "start() i stop() su idempotentni (dupli start ne pravi dve instance)."
+    prd_refs:
+      - docs/prd/08-prepoznavanje-govora.md
+      - docs/prd/02-ogranicenja.md
+    depends_on: [T-013]
+
+  - key: T-015
+    milestone: M2
+    title: Generisani zvuci (Web Audio) — osnovni set
+    type: feature
+    size: S
+    description: |
+      src/platform/audio/audioContext.ts (deljeni AudioContext, unlock/resume na prvi pointerdown) i
+      src/platform/audio/sfx.ts prema docs/architecture.md §6: engine (sawtooth koji raste, "brrrm"),
+      engineSoft (blaži), tink, joy, fanfare, horn-basic; master gain 0.3. Bez tužnih/silaznih zvukova.
+      Registruj globalni listener za unlock u main.tsx. Unit testovi sa lažnim AudioContext-om.
+    acceptance_criteria:
+      - "Sfx.play(name) za engine, engineSoft, tink, joy, fanfare i horn-basic kreira oscilatore povezane preko master gain-a ≤ 0.3 (test sa lažnim AudioContext-om)."
+      - "engine koristi frekvenciju koja raste tokom trajanja (rampa ka višoj vrednosti); engineSoft ima manji gain od engine."
+      - "play() resolve-uje po isteku trajanja zvuka i ne baca grešku kad AudioContext ne postoji (no-op)."
+      - "Prvi pointerdown u aplikaciji poziva AudioContext.resume() (unlock), samo jednom."
+      - "Nijedan zvuk nema isključivo silaznu melodiju (fanfara i joy su rastući)."
+    prd_refs:
+      - docs/prd/09-zvuk-grafika.md
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/04-staza.md
+    depends_on: [T-013]
+
+  - key: T-016
+    milestone: M2
+    title: Kontroler staze (raceController)
+    type: feature
+    size: M
+    description: |
+      src/game/raceController.ts prema docs/architecture.md §8 (deo raceController): bira reči (wordPicker +
+      statistika iz repo), drži RaceState i objavljuje ga kao signal, izvršava efekte preko portova (Clock,
+      SpeechRecognizer, SpeechSynth, ClipPlayer, Sfx) i Repository (recordStat, completeRace sa progress
+      pravilima). speakWord: snimak ako postoji, inače sinteza (stretch po nivou). Otkazani govor ne sme poslati
+      SPEECH_ENDED (generation counter). driveTo → ADVANCE_DONE/FINISH_DONE posle TIMING preko Clock-a.
+      Greške recognizer-a not-allowed/unsupported/network → MIC_UNAVAILABLE. micEnabled=false → recognizer se
+      nikad ne startuje. dispose() zaustavlja sve. Testovi sa fakes + MemoryRepository.
+    acceptance_criteria:
+      - "Cela vožnja sa FakeRecognizer koji 5 puta emituje tačnu reč završava u 'finished' i progress u repo ima otključan sledeći nivo i completedRaces+1."
+      - "Statistika u repo posle te vožnje: 5 shown i 5 recognized ukupno (po rečima), sa današnjim datumom iz FakeClock-a."
+      - "Reč sa recordingId pušta se preko ClipPlayer-a (ne sinteze); bez snimka koristi se SpeechSynth sa stretch=true na l1/l2 i false na l3/l4."
+      - "Recognizer se startuje tek 600 ms (FakeClock) posle kraja govora i zaustavlja pri izlasku iz 'listening'."
+      - "PARENT_CONFIRM dok govor traje prekida govor; kasniji resolve tog govora ne izaziva SPEECH_ENDED."
+      - "onError('not-allowed') prebacuje stanje u confirmOnly sa micNotice=true; sa micEnabled=false recognizer.start nikad nije pozvan."
+      - "dispose() poziva stop na recognizer-u, cancel na sintezi/snimku i poništava sve tajmere (FakeClock nema dospelih callback-ova)."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/08-prepoznavanje-govora.md
+      - docs/prd/07-nivoi.md
+    depends_on: [T-008, T-012, T-013, T-014]
+
+  - key: T-017
+    milestone: M2
+    title: E2E podrška — lažni govor i helperi
+    type: test
+    size: S
+    description: |
+      e2e/support/fakes.ts i e2e/support/helpers.ts prema docs/architecture.md §13.2 i ADR-0004: init script
+      sa window.__TRKA_E2E__ = { timeScale: 0.05 }, FakeSpeechRecognition (window.SpeechRecognition i
+      webkitSpeechRecognition) sa kontrolerom window.__fakeSpeech (say, error, listening, startCount, lang,
+      spoken), lažni speechSynthesis, opcija micDenied (onerror not-allowed + getUserMedia odbija). Helperi
+      installFakes, startLevel, waitForListening, say (enterParent se dodaje u T-022). Dodaj Chromium flagove
+      za lažni mikrofon i permissions ['microphone'] u playwright.config.ts. Spec e2e/fakes.spec.ts proverava
+      same fakes na učitanoj aplikaciji.
+    acceptance_criteria:
+      - "Posle installFakes, u stranici window.webkitSpeechRecognition je lažna klasa, a __fakeSpeech.say('auto') emituje onresult sa transcript 'auto' i isFinal=true instanci koja je startovana."
+      - "speechSynthesis.speak(u) beleži u.text u __fakeSpeech.spoken i poziva u.onend; getVoices() vraća glas sa lang 'sr-RS'."
+      - "Sa { micDenied: true } start() izaziva onerror sa error 'not-allowed', a getUserMedia odbija sa NotAllowedError."
+      - "window.__TRKA_E2E__.timeScale je 0.05 pre izvršavanja aplikacionog koda."
+      - "playwright.config.ts sadrži --use-fake-ui-for-media-stream i --use-fake-device-for-media-stream i dozvolu za mikrofon; verify.sh prolazi."
+    prd_refs:
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-001]
+
+  - key: T-018
+    milestone: M2
+    title: Igriva staza — povezivanje RaceScreen sa kontrolerom
+    type: feature
+    size: M
+    description: |
+      RaceScreen kreira raceController (servisi iz AppServices) pri ulasku i dispose pri izlasku, i prikazuje
+      stanje prema docs/architecture.md §10: Bubble iznad auta sa slikom reči (emoji ili media slika; bez teksta,
+      data-testid bubble; dodir → BUBBLE_TAP), mapiranje faze na stanje auta (talking/listening/driving),
+      vožnja auta do sledeće zastavice CSS transition-om trajanja TIMING.driveMs (skalirano timeScale-om),
+      podizanje zastavice, kratke konfete (src/ui/components/Confetti.tsx, SVG/CSS, ~1 s). Koren ima atribute
+      data-phase, data-flag-index, data-attempt, data-input-mode. Dodir na kartu staze poziva sfx.unlock() i
+      warm-up sinteze (§11.6). E2E: cela staza sa 5 uspeha prepoznavanjem.
+    acceptance_criteria:
+      - "E2E: na l1, za svaku od 5 zastavica test čeka data-phase='listening', izgovori tačnu reč preko __fakeSpeech.say i zastavica flag-N dobija data-raised='true'."
+      - "E2E: posle 5. uspeha data-phase postaje 'finished' (pehar je T-019)."
+      - "Dok auto govori car ima data-state='talking', u slušanju 'listening', tokom vožnje 'driving'."
+      - "E2E: __fakeSpeech.spoken sadrži izgovorenu reč za svaku zastavicu; rezultat izgovoren dok je data-phase='speaking' ne podiže zastavicu."
+      - "E2E: dodir na bubble u stanju slušanja ponovo izgovara istu reč (spoken raste) bez promene data-attempt."
+      - "Bubble prikazuje sliku reči (emoji/slika) bez teksta reči."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/08-prepoznavanje-govora.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-011, T-015, T-016, T-017]
+
+  - key: T-019
+    milestone: M2
+    title: Cilj — pehar i otključavanje sledeće staze
+    type: feature
+    size: S
+    description: |
+      Posle 5. zastavice auto prolazi kroz karirani cilj (driveTo 6), prikazuje se Trophy
+      (src/ui/components/Trophy.tsx, SVG, data-testid trophy) uz fanfaru i pohvalu, i veliko dugme kućica
+      (go-home) vodi na #/. Napredak je sačuvan (controller completeRace), pa početni ekran prikazuje sledeću
+      stazu otključanu. Mesto za prikaz nove nagrade (reward-new) ostaje prazno do T-029.
+      E2E scenario iz PRD §8: cela staza sa lažnim prepoznavanjem → pehar → otključana sledeća staza.
+    acceptance_criteria:
+      - "E2E: 5 uspeha na l1 → trophy je vidljiv, go-home vodi na početni ekran, level-card-l2 ima data-locked='false'."
+      - "E2E: posle reload-a l2 je i dalje otključan."
+      - "Fanfara (sfx fanfare) i pohvala sa imenom auta se pokreću na cilju (proverljivo preko __fakeSpeech.spoken koji sadrži 'Kiki')."
+      - "Ponovna vožnja l1 posle završetka radi i ne zaključava l2."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-018]
+
+  - key: T-020
+    milestone: M2
+    title: Roditeljska potvrda, samo-potvrda režim i odbijen mikrofon
+    type: feature
+    size: M
+    description: |
+      Na RaceScreen dodaj dugme palca u donjem levom uglu (data-testid parent-confirm, poluprozirno, ≥ 64 px,
+      aria-label "Potvrdi pokušaj") koje šalje PARENT_CONFIRM. Dodaj MicBanner (data-testid mic-banner):
+      neblokirajuća traka sa porukom za roditelja (strings.ts, npr. "Mikrofon nije dostupan. Dodirnite palac
+      kad dete pokuša."), prikazuje se kad je micNotice=true, nestaje posle 6 s ili dodirom; nikakav modal.
+      Kad je settings.micEnabled=false, staza radi u confirmOnly bez poruke. E2E: staza samo uz roditeljske
+      potvrde; odbijen mikrofon.
+    acceptance_criteria:
+      - "E2E (PRD §8): staza na l1 završena sa 5 dodira na parent-confirm (bez ijednog say) → trophy."
+      - "E2E (PRD §8): sa micDenied, mic-banner se pojavi, data-input-mode='confirmOnly', igra se ne blokira (nema dialog/modal elemenata) i staza se završi potvrdama."
+      - "Sa micEnabled=false (postavljeno kroz localStorage u testu) recognizer se ne startuje (__fakeSpeech.startCount === 0) i mic-banner se ne prikazuje."
+      - "U confirmOnly modu auto ne kreće sam ni posle dužeg čekanja (> maxAttempts × 8 s skalirano); dodir na bubble ponovi reč."
+      - "Statistika beleži confirmed (ne recognized) za potvrđene zastavice (proverljivo unit testom kontrolera ili e2e čitanjem IndexedDB)."
+      - "Dugme palca je u donjem levom uglu, opacity < 1 i najmanje 64×64 px."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-018]
+
+  - key: T-021
+    milestone: M2
+    title: Neuspeli pokušaji — ponavljanje i nastavak posle N pokušaja
+    type: feature
+    size: S
+    description: |
+      Proveri i doradi UI za tok bez uspeha (logika je u reduceru): ponovljeno izgovaranje reči posle 8 s
+      tišine ili neprepoznatog finalnog rezultata, sporo ponavljanje i nastavak posle settings.maxAttempts
+      pokušaja uz blaži zvuk motora, bez ikakvog znaka greške (bez crvenog, X, tužnih zvukova). E2E scenario
+      iz PRD §8.
+    acceptance_criteria:
+      - "E2E (PRD §8): sa podrazumevanih 3 pokušaja i nepoznatim rečima ('xyz' preko say) auto izgovori reč 3 puta, pa sporo još jednom, pa zastavica flag-1 postane podignuta bez uspeha."
+      - "E2E: tišina (bez say) vodi do istog ishoda posle 3 isteka tajmera tišine (skalirano timeScale-om)."
+      - "E2E: data-attempt raste 1 → 2 → 3 tokom neuspelih pokušaja i vraća se na 1 za sledeću zastavicu."
+      - "Tokom i posle fallback-a na ekranu se ne pojavljuje nijedan element sa crvenim X, tekstom greške ili 'error' klasom; konfete se ne prikazuju za fallback."
+      - "Sa maxAttempts=1 (localStorage) auto kreće dalje već posle prvog neuspelog pokušaja."
+    prd_refs:
+      - docs/prd/04-staza.md
+      - docs/prd/01-svrha.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-018]
+
+  # ---------------------------------------------------------------- M3
+  - key: T-022
+    milestone: M3
+    title: Roditeljska kapija (držanje + PIN), meni roditelja i izlaz sa staze
+    type: feature
+    size: M
+    description: |
+      Prema docs/architecture.md §10 i ADR-0006: src/ui/components/HoldButton.tsx (3000 ms realnog vremena,
+      poništava se na pointerup/leave/cancel, sprečava contextmenu), PinPad.tsx (overlay, cifre, brisanje,
+      otkaži, pogrešan PIN briše unos uz blagi shake), ParentGate.tsx (HoldButton zupčanik + PinPad, PIN iz
+      settings). HomeScreen: onUnlock → parentSession=true i #/roditelj. RaceScreen: zupčanik gore desno,
+      onUnlock → controller.dispose() i #/. ParentHome (#/roditelj): meni sa stavkama Nivoi i reči,
+      Podešavanja, Napredak, Backup i uvoz, O igri, i "Nazad na igru" (briše sesiju). Guard za sve
+      #/roditelj* rute. Helper enterParent u e2e/support/helpers.ts. Komponentni testovi + e2e.
+    acceptance_criteria:
+      - "E2E (PRD §8): kratak dodir na parent-gear ne otvara pin-pad; držanje 3 s otvara pin-pad."
+      - "E2E: pogrešan PIN ('0000') ne otvara roditeljski deo i briše unos; tačan '1234' otvara #/roditelj."
+      - "E2E: direktan odlazak na #/roditelj/podesavanja bez PIN-a preusmerava na #/."
+      - "E2E: na stazi držanje zupčanika + PIN vodi na početni ekran i zaustavlja vožnju (recognizer više ne sluša: __fakeSpeech.listening === false)."
+      - "HoldButton komponentni test (fake timers): otpuštanje posle 2,9 s ne okida, posle 3,0 s okida tačno jednom."
+      - "'Nazad na igru' vraća na #/ i ponovni ulaz opet traži držanje i PIN."
+    prd_refs:
+      - docs/prd/03-pocetni-ekran.md
+      - docs/prd/04-staza.md
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-012, T-018]
+
+  - key: T-023
+    milestone: M3
+    title: Lista nivoa i reči u roditeljskom delu
+    type: feature
+    size: M
+    description: |
+      LevelsScreen (#/roditelj/nivoi): 4 nivoa sa nazivom, brojem reči i prekidačem otključano/zaključano
+      (progress.setUnlocked; l1 uvek otključan). LevelWordsScreen (#/roditelj/nivoi/:levelId): lista reči
+      (slika, tekst, oznaka da ima snimak; data-testid word-row-<id>), dugmad gore/dole za preuređivanje
+      (repo.reorderWords), brisanje uz potvrdu (repo.deleteWord), "Dodaj reč" (vodi na editor, T-024),
+      dodir na red vodi na #/roditelj/rec/:wordId. Sve na srpskom iz strings.ts.
+    acceptance_criteria:
+      - "E2E: lista nivoa prikazuje 4 nivoa sa tačnim brojem podrazumevanih reči (6, 6, 8, 5)."
+      - "E2E: ručno otključavanje l3 u roditeljskom delu čini level-card-l3 otključanim na početnom ekranu."
+      - "E2E: pomeranje reči nadole menja redosled i redosled ostaje posle reload-a."
+      - "E2E: brisanje reči traži potvrdu; posle potvrde reč nestaje, a otkazivanje je ne briše."
+      - "Brisanje svih reči nivoa čini taj nivo zaključanim/nepokretljivim na početnom ekranu."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/07-nivoi.md
+    depends_on: [T-022]
+
+  - key: T-024
+    milestone: M3
+    title: Editor reči — tekst, lista za prolaz, emoji
+    type: feature
+    size: M
+    description: |
+      WordEditor (#/roditelj/nivoi/:levelId/nova i #/roditelj/rec/:wordId): polje teksta (obavezno, trim,
+      max 40 znakova), lista "dovoljno za prolaz" (unos odvojen zarezima, prikaz kao čipovi, prazne stavke se
+      izbacuju), izbor podrazumevane slike: emoji (mala paleta čestih emoji + slobodan unos jednog emoji-ja),
+      Sačuvaj/Otkaži/Obriši. Nova reč dobija id crypto.randomUUID() i order = kraj liste. Sekcije za sliku iz
+      fajla/kamere (T-025) i snimak (T-026) su predviđene u layout-u. Validacija i poruke na srpskom.
+      Komponentni testovi forme.
+    acceptance_criteria:
+      - "E2E: dodavanje reči 'kamion' sa listom 'kamio, amion' i emoji 🚚 u l3 → reč se pojavljuje na kraju liste nivoa i ostaje posle reload-a."
+      - "E2E: izmena teksta postojeće reči se čuva; Otkaži ne menja reč."
+      - "Prazan tekst onemogućava čuvanje i prikazuje poruku (role='alert')."
+      - "Unos liste ' au , , ato ' čuva ['au','ato']."
+      - "Nova reč se pojavljuje u igri: posle ručnog otključavanja l3, nova reč može biti izabrana (unit test wordPicker/kontroler ili e2e sa nivoom koji ima samo tu reč)."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+    depends_on: [T-023]
+
+  - key: T-025
+    milestone: M3
+    title: Slika reči iz fajla ili kamere
+    type: feature
+    size: M
+    description: |
+      src/platform/media/imageResize.ts (File → Blob JPEG ≤ 512 px po dužoj strani, kvalitet 0.85, preko
+      createImageBitmap/canvas) i src/platform/media/dataUrl.ts (Blob ↔ data URL). U WordEditor-u: "Izaberi
+      sliku" (<input type=file accept=image/*>) i "Slikaj" (isti input sa capture=environment), pregled,
+      "Vrati emoji". Slika se čuva kao MediaRecord (kind image) i word.image = { kind: 'media' }; stara slika
+      se briše iz media pri zameni. src/ui/components/WordImage.tsx prikazuje emoji ili media sliku (object URL,
+      oslobađa se) — koristi se u Bubble i listama.
+    acceptance_criteria:
+      - "E2E: izbor PNG fajla (fixture generisan u testu) za reč → slika se prikazuje u editoru, listi reči i u oblačiću na stazi."
+      - "Unit (happy-dom/mock canvas): imageResize smanjuje 2000×1000 na 512×256 i čuva odnos stranica; manja slika se ne uvećava."
+      - "Zamena slike briše prethodni MediaRecord; 'Vrati emoji' briše media i vraća kind 'emoji'."
+      - "dataUrl: blobToDataUrl i dataUrlToBlob su inverzne (isti MIME tip i bajtovi)."
+      - "Object URL-ovi se oslobađaju kad se WordImage ukloni (nema curenja u testu sa spy-em na URL.revokeObjectURL)."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/04-staza.md
+    depends_on: [T-024]
+
+  - key: T-026
+    milestone: M3
+    title: Snimanje roditeljevog glasa
+    type: feature
+    size: M
+    description: |
+      src/platform/audio/recorder.ts prema docs/architecture.md §6 (MIME izbor, auto-stop 10 s, greška
+      not-allowed). U WordEditor-u sekcija "Snimak glasa": Snimi (pokazuje da snima + Stop), Pusti, Obriši;
+      snimak se čuva kao MediaRecord (kind audio) i word.recordingId; zamena briše stari. Ako mikrofon nije
+      dozvoljen, inline poruka. Na stazi se snimak pušta umesto sinteze (već u kontroleru), sporo
+      (playbackRate 0.75) pri poslednjem ponavljanju. E2E scenario iz PRD §8: dodavanje reči sa snimkom.
+    acceptance_criteria:
+      - "E2E (PRD §8): nova reč sa snimkom (lažni Chromium mikrofon, snimak ~1 s) se sačuva; red u listi pokazuje oznaku snimka; Pusti reprodukuje bez greške."
+      - "E2E: na nivou čija je jedina reč ta sa snimkom, auto na stazi ne zove speechSynthesis za tu reč (__fakeSpeech.spoken ne sadrži tekst reči), a igra napreduje posle say."
+      - "Obriši uklanja snimak iz media i recordingId sa reči; posle toga staza koristi sintezu."
+      - "Recorder bira prvi podržan MIME tip iz liste i automatski zaustavlja snimanje posle 10 s (unit test sa lažnim MediaRecorder-om)."
+      - "Odbijena dozvola za mikrofon prikazuje inline poruku na srpskom i ne ruši editor."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/04-staza.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-024]
+
+  - key: T-027
+    milestone: M3
+    title: Ekran podešavanja
+    type: feature
+    size: M
+    description: |
+      SettingsScreen (#/roditelj/podesavanja): ime auta, broj na autu (0–99), ime deteta (opciono, sa
+      objašnjenjem da se koristi samo u izgovorenoj pohvali), osetljivost (strogo/srednje/tolerantno), broj
+      pokušaja pre nego što auto ipak krene (1–5), uključen mikrofon (da/ne), promena PIN-a (novi PIN dvaput,
+      4–6 cifara). Čuvanje kroz settingsStore + signal settings; promene važe odmah (početni ekran i staza
+      koriste broj auta, osetljivost, pokušaje, mikrofon, ime u pohvali).
+    acceptance_criteria:
+      - "E2E: promena broja auta na 12 → auto na početnom ekranu i stazi prikazuje 12, i posle reload-a."
+      - "E2E: promena PIN-a na '4321' (dvaput uneto) → ulaz u roditeljski deo sa '1234' ne radi, sa '4321' radi."
+      - "Nepoklapanje dva unosa PIN-a ili PIN van 4–6 cifara prikazuje poruku i ne menja PIN."
+      - "E2E: sa imenom deteta 'Dete Test' pohvala na stazi (spoken) sadrži 'Dete Test'; bez imena pohvala ga ne sadrži."
+      - "Broj pokušaja se bira samo u opsegu 1–5; osetljivost i mikrofon se čuvaju i staza ih koristi (unit/e2e: micEnabled=false → confirmOnly)."
+      - "Promena imena auta se koristi u pohvali na cilju."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/09-zvuk-grafika.md
+      - docs/prd/02-ogranicenja.md
+    depends_on: [T-022]
+
+  - key: T-028
+    milestone: M3
+    title: Ekran "O igri"
+    type: docs
+    size: S
+    description: |
+      AboutScreen (#/roditelj/o-igri): kratko uputstvo za roditelja (kako se igra, kad koristiti palac,
+      snimanje glasa, preporuka za snimak kad sinteza ne zvuči dobro, kako radi kapija i šta ako se zaboravi
+      PIN — ADR-0006, privatnost: sve ostaje na uređaju, prepoznavanje koristi servis browsera) i obavezna
+      rečenica da je igra dodatak vežbama, ne zamena za logopeda. Tekst u strings.ts.
+    acceptance_criteria:
+      - "E2E: ekran O igri sadrži tekst 'Igra je dodatak vežbama, ne zamena za logopeda.'"
+      - "Ekran objašnjava roditeljsku potvrdu (palac), snimanje glasa i privatnost (podaci samo na uređaju)."
+      - "Ekran je dostupan samo kroz roditeljski deo (guard)."
+    prd_refs:
+      - docs/prd/01-svrha.md
+      - docs/prd/06-roditeljski-deo.md
+    depends_on: [T-022]
+
+  # ---------------------------------------------------------------- M4
+  - key: T-029
+    milestone: M4
+    title: Katalog nagrada i dodela po završenoj vožnji
+    type: feature
+    size: S
+    description: |
+      src/core/rewards/rewards.ts prema docs/architecture.md §9.3 i ADR-0005: REWARDS (12, fiksan redosled),
+      grantNext, selectReward, clearSlot. raceController pri completeRace dodeljuje sledeću nagradu i čuva
+      Garage; pehar ekran prikazuje ikonu nove nagrade (data-testid reward-new) — traka (obojen pravougaonik),
+      nalepnica (SVG ikona) ili truba (ikona trube; dodir pušta zvuk).
+    acceptance_criteria:
+      - "grantNext daje nagrade tačno redosledom iz tabele §9.3 za completedRaces 1..12, i null za 13+."
+      - "Nova traka/nalepnica se automatski postavlja na auto (garage.stripe/sticker), truba se samo dodaje u zarađene."
+      - "selectReward odbija nezarađenu nagradu; clearSlot('sticker') uklanja nalepnicu."
+      - "E2E: posle prve završene vožnje pehar prikazuje reward-new (žuta traka), a auto na početnom ekranu ima žutu traku."
+      - "E2E: posle reload-a zarađena nagrada je i dalje u garaži."
+    prd_refs:
+      - docs/prd/05-garaza-nagrade.md
+      - docs/prd/04-staza.md
+    depends_on: [T-019]
+
+  - key: T-030
+    milestone: M4
+    title: Ukrasi na autu — trake, nalepnice i trube
+    type: feature
+    size: S
+    description: |
+      Proširi Car.tsx: crtanje nalepnica u SVG-u (star, lightning, flame, heart, number — broj u krugu) na
+      vratima/haubi, traka u boji. Proširi sfx: horn-high, horn-low, horn-melody (Web Audio). Komponentni
+      testovi za sve nalepnice.
+    acceptance_criteria:
+      - "Car sa sticker='star'|'lightning'|'flame'|'heart'|'number' renderuje odgovarajući SVG element (data-sticker atribut) bez spoljnih resursa."
+      - "Car sa stripeColor iscrtava traku te boje; bez nalepnice nema praznog okvira."
+      - "Sfx.play za horn-high, horn-low i horn-melody pravi različite sekvence tonova (test sa lažnim AudioContext-om)."
+      - "Nalepnice i trake su originalni crteži (bez logotipa i poznatih likova) — potvrđuje reviewer."
+    prd_refs:
+      - docs/prd/05-garaza-nagrade.md
+      - docs/prd/09-zvuk-grafika.md
+    depends_on: [T-009, T-015, T-029]
+
+  - key: T-031
+    milestone: M4
+    title: Garaža — dete bira ukrase
+    type: feature
+    size: M
+    description: |
+      GarageScreen (#/garaza; ulaz dodirom na auto na početnom ekranu): veliki auto sa trenutnim ukrasima,
+      ispod veliki dodirni pločice (≥ 64 px, bez teksta) za zarađene trake, nalepnice i trube
+      (data-testid garage-item-<rewardId>, data-selected), plus "bez trake"/"bez nalepnice" pločice.
+      Dodir na traku/nalepnicu je stavlja na auto (selectReward/clearSlot), dodir na trubu je bira i pušta.
+      Dodir na auto pušta izabranu trubu. Izbor se čuva (repo.saveGarage) i primenjuje na početnom ekranu i
+      stazi. Strelica nazad (data-testid back). Nezarađene nagrade se ne prikazuju (ili su sive sa katancem).
+    acceptance_criteria:
+      - "E2E: posle 2 završene vožnje (žuta traka, zvezda) u garaži se vide dve pločice; dodir na 'bez trake' uklanja traku sa auta, dodir na zvezdu je vraća."
+      - "E2E: izbor ostaje posle reload-a i vidi se na stazi (car ima data-sticker='star')."
+      - "Dodir na auto u garaži pušta izabranu trubu (proverljivo preko sfx spy-a u unit testu ili window hook-a u dev-u)."
+      - "Ekran garaže nema vidljiv tekst i sve pločice su ≥ 64×64 px."
+      - "Bez zarađenih nagrada garaža prikazuje samo auto i osnovnu trubu."
+    prd_refs:
+      - docs/prd/05-garaza-nagrade.md
+      - docs/prd/03-pocetni-ekran.md
+    depends_on: [T-030]
+
+  - key: T-032
+    milestone: M4
+    title: Ekran napretka (statistika)
+    type: feature
+    size: M
+    description: |
+      ProgressScreen (#/roditelj/napredak): prekidač "Danas" / "Ukupno"; tabela po reči (grupisano po nivou):
+      tekst reči, prikazivanja, uspesi prepoznavanjem, roditeljske potvrde, datum poslednjeg uspeha
+      (format dd.mm.yyyy., "—" ako ga nema); data-testid stats-row-<wordId>. Dugme "Obriši statistiku" uz
+      potvrdu (repo.clearStats). Koristi core/stats aggregate.
+    acceptance_criteria:
+      - "E2E: posle jedne vožnje (3 uspeha prepoznavanjem i 2 potvrde) ekran 'Danas' prikazuje za te reči shown/recognized/confirmed koji odgovaraju i današnji datum poslednjeg uspeha."
+      - "'Ukupno' sabira i ranije dane (test ubacuje bucket od juče kroz repo/IndexedDB pre otvaranja ekrana)."
+      - "Brisanje statistike traži potvrdu; posle potvrde tabela je prazna (nule), a otkazivanje ništa ne briše."
+      - "Reč bez uspeha prikazuje '—' za datum."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/08-prepoznavanje-govora.md
+    depends_on: [T-022, T-020]
+
+  - key: T-033
+    milestone: M4
+    title: Format backupa .trka.json (core)
+    type: feature
+    size: S
+    description: |
+      src/core/backup/backupFormat.ts prema docs/architecture.md §12.1: tipovi BackupFile, buildBackup
+      (snapshot sa data URL-ovima + settings + now) i parseBackup(text) sa potpunom validacijom (app, format,
+      version, tipovi svih polja, levelId u l1..l4, data URL-ovi počinju sa 'data:'); greške kao jasne poruke
+      na srpskom (iz konstante koju UI prikazuje). Čisto, bez Blob-ova.
+    acceptance_criteria:
+      - "parseBackup(JSON.stringify(buildBackup(x))) vraća ok sa podacima jednakim ulazu (round-trip test)."
+      - "Neispravan JSON → ok:false sa porukom 'Fajl nije ispravan JSON.'; pogrešan app/format → 'Ovo nije backup igre Trka reči.'; version ≠ 1 → poruka o nepodržanoj verziji."
+      - "Reč sa nepoznatim levelId ili bez teksta, ili stat sa negativnim brojem → ok:false sa porukom koja navodi problem."
+      - "Settings iz backupa prolaze kroz sanitizeSettings."
+      - "Pokrivenost src/core/backup ≥ 90 %."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+    depends_on: [T-003]
+
+  - key: T-034
+    milestone: M4
+    title: Backup — izvoz i uvoz u roditeljskom delu
+    type: feature
+    size: M
+    description: |
+      BackupScreen (#/roditelj/backup), sekcija Backup: "Izvezi" (repo.exportAll → Blob-ovi u data URL →
+      buildBackup → preuzimanje fajla trka-reci-YYYY-MM-DD.trka.json) i "Uvezi" (<input type=file
+      accept=".json,.trka.json">, parseBackup, potvrda "Ovo će zameniti sve postojeće podatke", data URL →
+      Blob, repo.replaceAll + settingsStore.save, osvežavanje signala). Greška → inline poruka, podaci
+      netaknuti. E2E scenario iz PRD §8: izvoz i ponovni uvoz.
+    acceptance_criteria:
+      - "E2E (PRD §8): dodaj reč sa slikom i snimkom, promeni broj auta, izvezi (download event), obriši tu reč i promeni podešavanja, uvezi izvezeni fajl → reč (sa slikom i snimkom), podešavanja i statistika su vraćeni."
+      - "Izvezeni fajl ima ekstenziju .trka.json, app 'trka-reci', version 1 i slike/snimke kao data URL-ove."
+      - "E2E: uvoz neispravnog fajla prikazuje jasnu poruku i postojeće reči ostaju nepromenjene."
+      - "Otkazivanje potvrde uvoza ne menja podatke."
+    prd_refs:
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-033, T-025, T-026, T-032]
+
+  - key: T-035
+    milestone: M4
+    title: Format .gtb (core) i primer fajla
+    type: feature
+    size: S
+    description: |
+      src/core/gtb/gtbFormat.ts prema docs/architecture.md §12.2 i PRD §7: parseGtb(text) sa validacijom i
+      jasnim porukama, gtbToWordDrafts(gtb, { includeEasy }) sortirano po order (speech pa easy), passPhrases
+      samo iz speechCards, filtriranje praznih stavki. e2e/fixtures/primer.gtb: izmišljen primer sa 3
+      speechCards (data URL slika — mali SVG ili PNG base64, jedna sa data URL audio snimkom, jedna sa http
+      URL-om) i 2 easyCards, bez stvarnih imena dece.
+    acceptance_criteria:
+      - "parseGtb(primer.gtb) je ok i daje 3 speechCards i 2 easyCards."
+      - "Pogrešan app, format ili version, nedostajući speechCards niz, kartica bez word ili neispravan JSON → ok:false sa jasnom porukom na srpskom."
+      - "gtbToWordDrafts bez includeEasy vraća samo speech nacrte sa passPhrases; sa includeEasy dodaje easy nacrte bez passPhrases (soundText se ne koristi kao lista)."
+      - "Nacrti su sortirani po order i čuvaju imageUrl/audioUrl."
+      - "Pokrivenost src/core/gtb ≥ 90 %."
+    prd_refs:
+      - docs/prd/10-format-gtb.md
+    depends_on: [T-003, T-004]
+
+  - key: T-036
+    milestone: M4
+    title: Uvoz .gtb iz Govornog trenera (UI)
+    type: feature
+    size: M
+    description: |
+      Na BackupScreen sekcija "Uvoz iz Govornog trenera": izbor .gtb fajla, izbor ciljnog nivoa (select),
+      checkbox "Uvezi i lake kartice", dugme Uvezi. Tok prema docs/architecture.md §12.2: parseGtb →
+      priprema media (data URL → Blob; http(s) → fetch, neuspeh → emoji 🖼️/bez snimka) → preskakanje reči
+      čiji normalizovan tekst već postoji u nivou → upis svih novih reči i media u jednoj transakciji (dodaj
+      repo metodu importWords(words, media) ako treba, uz contract test) → izveštaj. Neispravan fajl → poruka,
+      bez izmena. E2E scenario iz PRD §8.
+    acceptance_criteria:
+      - "E2E (PRD §8): uvoz e2e/fixtures/primer.gtb u l3 dodaje 3 reči na kraj nivoa sa slikama i snimkom iz data URL-ova i listama za prolaz; izveštaj prikazuje broj uvezenih."
+      - "E2E: sa 'Uvezi i lake kartice' dodaje se još 2 reči; ponovni uvoz istog fajla preskače sve (izveštaj: preskočeno 5)."
+      - "E2E: http URL slike koji nije dostupan (Playwright route abort) daje reč sa emoji 🖼️ i broji se u 'bez slike/snimka'."
+      - "E2E: neispravan .gtb (pogrešan format) prikazuje jasnu poruku i broj reči u nivou se ne menja."
+      - "Uvezena reč sa snimkom se na stazi pušta kao snimak (ne sinteza)."
+    prd_refs:
+      - docs/prd/10-format-gtb.md
+      - docs/prd/06-roditeljski-deo.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-034, T-035]
+
+  # ---------------------------------------------------------------- M5
+  - key: T-037
+    milestone: M5
+    title: PWA — manifest, service worker, ikonica i offline
+    type: infra
+    size: M
+    description: |
+      Prema ADR-0007: public/icon.svg (originalni crveni auto, ručno nacrtan SVG), scripts/gen-icons.mjs
+      (@resvg/resvg-js → public/generated/icon-192.png, icon-512.png, apple-touch-icon.png; poziva se iz
+      prebuild), vite-plugin-pwa (generateSW, autoUpdate, precache svih asset-a, manifest sa start_url i scope
+      /trka-reci/, lang sr-Latn-RS, display standalone, theme_color #E53935, ikonice 192/512 + maskable),
+      apple-touch-icon i theme-color meta u index.html. E2E offline test sa dozvoljenim service worker-om.
+    acceptance_criteria:
+      - "dist/manifest.webmanifest ima start_url '/trka-reci/', scope '/trka-reci/', name 'Trka reči', ikonice 192 i 512 (PNG) koje postoje u dist-u."
+      - "E2E (serviceWorkers 'allow'): posle prvog učitavanja i aktivacije SW-a, context.setOffline(true) + reload prikazuje početni ekran i staza može da se pokrene (sa potvrdama)."
+      - "Offline na stazi bez prepoznavanja (lažni recognizer javlja 'network') igra prelazi na roditeljsku potvrdu sa porukom za roditelja."
+      - "verify.sh i CI generišu ikonice bez mreže; generisani PNG-ovi nisu commitovani."
+      - "Lighthouse-ova installability pravila su ispunjena: manifest link u index.html, SW registrovan sa scope /trka-reci/ (proverava e2e kroz navigator.serviceWorker.getRegistration())."
+    prd_refs:
+      - docs/prd/11-isporuka-provera.md
+      - docs/prd/02-ogranicenja.md
+    depends_on: [T-019]
+
+  - key: T-038
+    milestone: M5
+    title: Završne animacije i zvuci
+    type: feature
+    size: M
+    description: |
+      Doterivanje prema PRD §3.2 i §6: auto se lagano njiše dok govori, treptanje očiju, farovi pulsiraju u
+      slušanju (≤ 1 Hz), gume se vrte tokom vožnje, glatka vožnja 1–2 s sa blagim ubrzanjem/usporenjem,
+      animacija podizanja zastavice, konfete (kratko, šarene, SVG/CSS), prolazak kroz karirani cilj i pojava
+      pehara; zvuci: motor koji raste usklađen sa vožnjom, tink pri zastavici, radosni zvuk sa konfetama,
+      fanfara na cilju, umerena jačina. `prefers-reduced-motion` smanjuje pokrete. Bez treperenja jačeg od
+      blagog pulsa.
+    acceptance_criteria:
+      - "Vožnja do zastavice traje između 1 i 2 s (TIMING.driveMs) i koristi CSS transform (ne top/left)."
+      - "Nijedna animacija u dečjem delu nema frekvenciju veću od 1 Hz za promenu svetline/boje (pregled CSS-a; test proverava animation-duration ≥ 1s za puls klase)."
+      - "Sa emulacijom prefers-reduced-motion (Playwright) njihanje i konfete su isključeni, a igra i dalje radi."
+      - "Konfete nestaju za ≤ 1,5 s i ne blokiraju dodir (pointer-events: none)."
+      - "Ukupna jačina zvukova ostaje kroz master gain ≤ 0.3; postojeći e2e testovi staze i dalje prolaze."
+    prd_refs:
+      - docs/prd/09-zvuk-grafika.md
+      - docs/prd/04-staza.md
+    depends_on: [T-031, T-021, T-020]
+
+  - key: T-039
+    milestone: M5
+    title: Pristupačnost i dečji UI bez teksta
+    type: test
+    size: S
+    description: |
+      Prođi kroz sve ekrane: aria-label (srpski) za sve interaktivne elemente, ispravne uloge i fokus u
+      roditeljskim formama (label za svako polje), kontrast teksta u roditeljskom delu, user-select none i
+      sprečen kontekst meni u dečjem delu. Dodaj e2e/a11y.spec.ts koji automatski proverava: minimalnu veličinu
+      dodirnih elemenata u dečjem delu (≥ 64 px), odsustvo vidljivog teksta u dečjem delu (početni ekran,
+      staza, garaža), aria-label na svim dugmićima, label za sva polja u roditeljskim formama.
+    acceptance_criteria:
+      - "e2e/a11y.spec.ts: svi button/[role=button] elementi na početnom ekranu, stazi i garaži imaju boundingBox ≥ 64×64 px i neprazan aria-label."
+      - "e2e/a11y.spec.ts: innerText dečjih ekrana ne sadrži slova (dozvoljeni samo emoji/brojevi u SVG-u)."
+      - "Sva input/select polja u roditeljskom delu imaju povezan <label> ili aria-label (test prolazi kroz sve roditeljske rute)."
+      - "<html lang='sr-Latn-RS'> i svi tekstovi interfejsa dolaze iz src/ui/strings.ts (grep test: nema srpskih string literala u .tsx fajlovima osim strings.ts — dozvoljen allowlist za aria u testovima)."
+    prd_refs:
+      - docs/prd/09-zvuk-grafika.md
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/03-pocetni-ekran.md
+    depends_on: [T-031, T-036, T-027, T-028]
+
+  - key: T-040
+    milestone: M5
+    title: Uspravna i položena orijentacija, prilagođavanje širini
+    type: feature
+    size: S
+    description: |
+      Responzivni raspored svih ekrana: staza se prilagođava širini (Track viewBox), u uspravnom položaju staza
+      zauzima gornji deo a kontrole (palac) ostaju u donjem levom uglu, u položenom staza zauzima ceo ekran;
+      početni ekran slaže mape staza u 2×2 (uspravno) ili 1×4 (položeno). 100dvh i safe-area insets (§11.6).
+      Promena orijentacije usred vožnje ne prekida igru.
+    acceptance_criteria:
+      - "E2E na 412×915 i 915×412: početni ekran, staza i garaža nemaju horizontalni ni vertikalni skrol, i auto, sve zastavice, cilj i palac su u viewport-u."
+      - "E2E: promena viewport-a iz uspravnog u položeno usred vožnje (posle 2 podignute zastavice) zadržava data-flag-index i igra se završava normalno."
+      - "Na širini 320 px sve dodirne površine dečjeg dela su i dalje ≥ 64 px."
+      - "manifest orientation je 'any' (nema zaključavanja orijentacije)."
+    prd_refs:
+      - docs/prd/09-zvuk-grafika.md
+      - docs/prd/03-pocetni-ekran.md
+    depends_on: [T-038]
+
+  - key: T-041
+    milestone: M5
+    title: Provera privatnosti i CSP
+    type: test
+    size: S
+    description: |
+      Dodaj CSP meta u index.html prema docs/architecture.md §11.4. Dodaj e2e/privacy.spec.ts: snima sve
+      zahteve (page.on('request')) tokom cele staze, ulaska u roditeljski deo, dodavanja reči, izvoza backupa i
+      garaže, i proverava da nijedan zahtev ne ide van origin-a aplikacije. Dodaj test/skriptu (npr. u
+      scripts/verify.sh ili kao unit test) koja greps-om proverava da u src/ nema fetch( / XMLHttpRequest /
+      sendBeacon osim u dozvoljenom gtb modulu, i da nema poznatih analitika/kolačića (document.cookie).
+    acceptance_criteria:
+      - "e2e/privacy.spec.ts prolazi: svi zabeleženi zahtevi su ka http://localhost:4173 (ili data:/blob:)."
+      - "index.html sadrži CSP meta tačno prema §11.4 i aplikacija radi bez CSP grešaka u konzoli (test sluša console 'error')."
+      - "Statička provera pada ako se u src/ pojavi fetch/XMLHttpRequest/sendBeacon van gtb uvoza ili upotreba document.cookie."
+      - "Ime deteta se čuva samo u localStorage (trka.settings) i ne pojavljuje se ni u jednom zahtevu ni URL-u (e2e sa childName 'Dete Test')."
+    prd_refs:
+      - docs/prd/02-ogranicenja.md
+    depends_on: [T-036, T-027]
+
+  - key: T-042
+    milestone: M5
+    title: Safari iOS kompatibilnost i WebKit smoke u CI
+    type: test
+    size: S
+    description: |
+      Prema ADR-0011: Playwright projekat webkit-smoke (devices['iPhone 13']) koji se uključuje samo kad je
+      PW_WEBKIT=1; e2e/webkit-smoke.spec.ts (početni ekran se prikazuje, staza se završi roditeljskim
+      potvrdama, ulaz u roditeljski deo). U ci.yml poseban job: npx playwright install --with-deps webkit i
+      PW_WEBKIT=1 npx playwright test --project=webkit-smoke. Doradi kod gde WebKit pukne (webkit prefiksi,
+      audio unlock na prvi dodir, MediaRecorder audio/mp4, dvh fallback na vh).
+    acceptance_criteria:
+      - "playwright.config.ts dodaje webkit-smoke projekat samo kad je PW_WEBKIT=1; lokalni verify.sh ga ne pokreće i prolazi."
+      - "ci.yml ima job koji instalira WebKit i pokreće webkit-smoke projekat na svakom PR-u."
+      - "webkit-smoke.spec.ts pokriva početni ekran, celu stazu uz potvrde i ulaz u roditeljski deo (držanje + PIN)."
+      - "CSS ima fallback za height (100vh pa 100dvh) i koristi env(safe-area-inset-*)."
+    prd_refs:
+      - docs/prd/02-ogranicenja.md
+      - docs/prd/11-isporuka-provera.md
+    depends_on: [T-037, T-022]
+
+  - key: T-043
+    milestone: M5
+    title: README i dokumentacija za roditelja i developere
+    type: docs
+    size: S
+    description: |
+      README.md: šta je igra (sa napomenom o logopedu), link na GitHub Pages, kako instalirati na telefon
+      (Chrome Android: "Dodaj na početni ekran"; Safari iOS: Share → Add to Home Screen), privatnost, razvoj
+      (npm scripts, scripts/verify.sh, PW_CHROMIUM_PATH, struktura po docs/architecture.md), deploy preduslov
+      (Pages source = GitHub Actions), format .trka.json i .gtb ukratko. Ažuriraj docs/architecture.md ako je
+      implementacija u nekom detalju odstupila (uz ADR za značajna odstupanja).
+    acceptance_criteria:
+      - "README.md sadrži sekcije: O igri, Igranje na telefonu, Privatnost, Razvoj, Deploy, Formati fajlova."
+      - "README navodi da je igra dodatak vežbama, ne zamena za logopeda."
+      - "Uputstvo za razvoj navodi scripts/verify.sh i PW_CHROMIUM_PATH i da se lokalno ne pokreće npx playwright install."
+      - "Svi linkovi u README ka docs fajlovima postoje (provera skriptom ili testom)."
+    prd_refs:
+      - docs/prd/01-svrha.md
+      - docs/prd/11-isporuka-provera.md
+      - docs/prd/12-milestones.md
+    depends_on: [T-037, T-042]
