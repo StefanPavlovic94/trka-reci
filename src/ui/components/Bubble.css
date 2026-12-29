@@ -1,0 +1,72 @@
+/* Word bubble (architecture §10). It fills the RaceStage bubble slot (180×180 world px); the picture
+   takes most of the body above the tail. */
+
+.bubble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  /* Leave the tail (bottom ~12 %) out of the picture area. */
+  padding: 0 0 12% 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  animation: bubble-in 0.25s ease-out;
+}
+
+.bubble:focus-visible {
+  outline: 6px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: 24px;
+}
+
+.bubble__shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.15));
+}
+
+.bubble__emoji,
+.bubble__photo {
+  position: relative;
+  pointer-events: none;
+}
+
+.bubble__emoji {
+  /* World px (the camera scales the world): ~60 % of the bubble width. */
+  font-size: 104px;
+  line-height: 1;
+}
+
+.bubble__photo {
+  width: 78%;
+  height: 78%;
+  object-fit: cover;
+  border-radius: 18px;
+}
+
+/* Fade in only (no scaling: the bubble keeps its full size from the first frame). */
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
+  }
+}

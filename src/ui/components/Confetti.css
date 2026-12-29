@@ -1,0 +1,51 @@
+/* Confetti burst (architecture §10): ~1 s, transform/opacity animation only, ignores touches. */
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.confetti__piece {
+  position: absolute;
+  top: -4vh;
+  width: clamp(10px, 3vmin, 22px);
+  height: clamp(10px, 3vmin, 22px);
+  opacity: 0;
+  animation: confetti-fall 0.8s ease-in forwards;
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--confetti-drift, 0), 70vh) rotate(var(--confetti-turn, 360deg));
+  }
+}
+
+/* Reduced motion: the pieces only appear and fade where they are, without falling or spinning. */
+@media (prefers-reduced-motion: reduce) {
+  .confetti__piece {
+    top: auto;
+    bottom: 40%;
+    animation: confetti-fade 0.8s ease-out forwards;
+  }
+
+  @keyframes confetti-fade {
+    0%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

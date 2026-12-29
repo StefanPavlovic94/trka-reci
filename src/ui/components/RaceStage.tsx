@@ -28,6 +28,8 @@ export interface RaceStageProps {
   /** Raised flags 0..5. */
   raisedFlags: number;
   carState: CarState;
+  /** Headlights shine without pulsing in `listening` (waiting for the parent's confirmation). */
+  carSteadyLights?: boolean;
   carNumber: number;
   carName: string;
   /** Content of the bubble slot above the car (e.g. `<Bubble>`); no slot when absent. */
@@ -87,6 +89,7 @@ export function RaceStage({
   position,
   raisedFlags,
   carState,
+  carSteadyLights,
   carNumber,
   carName,
   bubble,
@@ -124,7 +127,7 @@ export function RaceStage({
             transform: `translate(${carX - CAR_WIDTH / 2}px, ${CAR_TOP_Y}px)`,
           }}
         >
-          <Car state={carState} number={carNumber} name={carName} />
+          <Car state={carState} steadyLights={carSteadyLights} number={carNumber} name={carName} />
         </div>
         {bubble != null && bubble !== false && (
           <div

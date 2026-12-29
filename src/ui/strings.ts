@@ -20,6 +20,8 @@ export const strings = {
   race: {
     /** Race screen (accessible label of the screen root). */
     screen: (order: number) => `Staza ${order}`,
+    /** The word bubble above the car; tapping it repeats the word (the word itself is not shown). */
+    bubble: 'Ponovi reč',
   },
   placeholder: {
     /** Temporary screens until the real ones exist. */

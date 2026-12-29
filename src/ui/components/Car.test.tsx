@@ -55,6 +55,20 @@ describe('Car', () => {
     }
   });
 
+  it('steadyLights: while listening the headlights shine without pulsing; other states ignore it', () => {
+    for (const state of states) {
+      cleanup();
+      renderCar({ state, steadyLights: true });
+      for (const light of screen.getAllByTestId('car-headlight')) {
+        expect(light.classList.contains('car__headlight--pulse')).toBe(false);
+        expect(light.classList.contains('car__headlight--steady')).toBe(state === 'listening');
+      }
+    }
+    // Lit like the pulse, but without the animation.
+    expect(carCss).toMatch(/\.car__headlight--steady \.car__headlight-glow/);
+    expect(carCss).not.toMatch(/\.car__headlight--steady\s*\{[^}]*animation/);
+  });
+
   it('spins the wheels only while driving', () => {
     for (const state of states) {
       cleanup();
