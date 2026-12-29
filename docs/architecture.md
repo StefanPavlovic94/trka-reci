@@ -447,6 +447,16 @@ Detalji adaptera (T-013):
   nova `play()` zaustavlja prethodni snimak; resolve i revoke URL-a na `ended`, `error`, odbijen `play()`
   (autoplay) ili `stop()`. Promise nikad ne odbija.
 
+Detalji adaptera (T-014):
+- **webSpeechRecognizer**: `createWebSpeechRecognizer({ Recognition, clock })` + `browserRecognizerDeps(clock, win = window)`
+  (`Recognition = win.SpeechRecognition ?? win.webkitSpeechRecognition`). Jedna instanca se pravi pri prvom `start()` i
+  koristi za sve restarte i kasnije startove. Restart na `end` ide najranije `RESTART_INTERVAL_MS = 250` ms posle
+  prethodnog `start()` instance (čekanje kroz `Clock`, pa je u e2e skalirano). `start()` dok sesija posle `stop()` još
+  nije poslala `end` ne zove `start()` instance (Chrome bi bacio `InvalidStateError`), nego se sesija pokreće na `end`.
+  Posle `stop()` se rezultati i greške ne prosleđuju. Prosleđena greška `not-allowed` ili `network` gasi automatski
+  restart (ponavljala bi se ista greška); `other`, `no-speech` i `aborted` ne. Izuzetak iz `start()` instance →
+  `onError('other')` i bez restarta. Novi `start()` posle toga pokušava ponovo. Recognizer je u `AppServices.recognizer`.
+
 `src/platform/fakes/` (uvoz iz `platform/fakes`) sadrži: `FakeClock` (ručno pomeranje vremena `advance(ms)`;
 okida dospele callback-ove redom po vremenu dospeća, a iste po redu zakazivanja, uključujući one zakazane
 tokom `advance`; `pendingCount`), `FakeRecognizer` (`emitResult`, `emitError`, prati `started`/`startCount`;

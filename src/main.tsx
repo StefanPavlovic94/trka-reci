@@ -5,6 +5,10 @@ import { ServicesContext } from './app/services';
 import { browserClipPlayerDeps, createClipPlayer } from './platform/audio/clipPlayer';
 import { BrowserClock } from './platform/clock';
 import { browserSpeechDeps, createSpeechSynth } from './platform/speech/speechSynth';
+import {
+  browserRecognizerDeps,
+  createWebSpeechRecognizer,
+} from './platform/speech/webSpeechRecognizer';
 import { IdbRepository } from './storage/idbRepository';
 import { MemoryRepository } from './storage/memoryRepository';
 import { localSettingsStore } from './storage/settingsStore';
@@ -20,6 +24,7 @@ async function start(root: HTMLElement) {
       clock,
       synth: createSpeechSynth(browserSpeechDeps(clock)),
       clipPlayer: createClipPlayer(browserClipPlayerDeps()),
+      recognizer: createWebSpeechRecognizer(browserRecognizerDeps(clock)),
     },
   });
   render(

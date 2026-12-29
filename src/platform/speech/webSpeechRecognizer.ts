@@ -1,0 +1,181 @@
+// Speech recognition adapter (architecture §6): Web Speech `SpeechRecognition` (or the `webkit`
+// prefixed class) in Serbian, continuous with interim results and 5 alternatives. The browser ends
+// sessions on its own (silence, service limits), so the adapter restarts them until `stop()` —
+// at most once per RESTART_INTERVAL_MS to avoid a tight loop.
+import type { Clock, RecognizerError, SpeechRecognizer } from '../ports';
+
+export const RECOGNITION_LANG = 'sr-RS';
+export const MAX_ALTERNATIVES = 5;
+/** Minimum time between two `start()` calls of the browser recognition. */
+export const RESTART_INTERVAL_MS = 250;
+
+/** The subset of `SpeechRecognitionEvent` the adapter reads (lib.dom has no SpeechRecognition). */
+export interface RecognitionResultEvent {
+  resultIndex: number;
+  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
+}
+
+/** The subset of the browser `SpeechRecognition` instance the adapter uses. */
+export interface RecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: RecognitionResultEvent) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+
+export type RecognitionConstructor = new () => RecognitionLike;
+
+export interface WebSpeechRecognizerDeps {
+  /** `SpeechRecognition ?? webkitSpeechRecognition`; `undefined` → unsupported. */
+  Recognition: RecognitionConstructor | undefined;
+  /** Restart throttle clock. */
+  clock: Clock;
+}
+
+interface RecognitionWindow {
+  SpeechRecognition?: RecognitionConstructor;
+  webkitSpeechRecognition?: RecognitionConstructor;
+}
+
+/** Browser dependencies from `window` (main.tsx); tests pass a fake window. */
+export function browserRecognizerDeps(
+  clock: Clock,
+  win: object | undefined = typeof window === 'undefined' ? undefined : window,
+): WebSpeechRecognizerDeps {
+  const w = win as RecognitionWindow | undefined;
+  return { Recognition: w?.SpeechRecognition ?? w?.webkitSpeechRecognition, clock };
+}
+
+/**
+ * Web Speech error code → port error; `null` for codes that are not failures (`no-speech` is a
+ * silent session, `aborted` follows our own stop).
+ */
+export function mapRecognitionError(code: string): RecognizerError | null {
+  switch (code) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'not-allowed';
+    case 'network':
+      return 'network';
+    case 'no-speech':
+    case 'aborted':
+      return null;
+    default:
+      return 'other';
+  }
+}
+
+/** Errors after which restarting would only repeat the same failure. */
+const FATAL_ERRORS: ReadonlySet<RecognizerError> = new Set(['not-allowed', 'network']);
+
+export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): SpeechRecognizer {
+  const { Recognition, clock } = deps;
+  let recognition: RecognitionLike | null = null;
+  /** Listening is wanted: `start()` was called and neither `stop()` nor a fatal error followed. */
+  let active = false;
+  /** A browser session is live: its `start()` was called and `end` has not arrived yet. */
+  let running = false;
+  let lastStartAt = Number.NEGATIVE_INFINITY;
+  let restartTimer: number | null = null;
+
+  const recognizer: SpeechRecognizer = {
+    supported: Recognition !== undefined,
+    onResult: null,
+    onError: null,
+
+    start(): void {
+      if (!Recognition) {
+        recognizer.onError?.('unsupported');
+        return;
+      }
+      if (active) return;
+      active = true;
+      // A session still ending after stop() restarts on its `end`; a pending restart runs as planned.
+      if (!running && restartTimer === null) launch(Recognition);
+    },
+
+    stop(): void {
+      if (!active) return;
+      active = false;
+      cancelRestart();
+      if (running && recognition) {
+        try {
+          recognition.stop();
+        } catch (error) {
+          console.error('SpeechRecognition.stop failed', error);
+        }
+      }
+    },
+  };
+
+  function instance(Ctor: RecognitionConstructor): RecognitionLike {
+    if (recognition) return recognition;
+    const rec = new Ctor();
+    rec.lang = RECOGNITION_LANG;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = MAX_ALTERNATIVES;
+    rec.onresult = (event) => {
+      if (!active) return;
+      const last = event.results[event.results.length - 1];
+      if (!last) return;
+      const alternatives = Array.from(last, (alternative) => alternative.transcript);
+      recognizer.onResult?.(alternatives, last.isFinal);
+    };
+    rec.onerror = (event) => {
+      if (!active) return;
+      const error = mapRecognitionError(event.error);
+      if (error === null) return;
+      if (FATAL_ERRORS.has(error)) {
+        active = false;
+        cancelRestart();
+      }
+      recognizer.onError?.(error);
+    };
+    rec.onend = () => {
+      running = false;
+      if (active) scheduleRestart(Ctor);
+    };
+    recognition = rec;
+    return rec;
+  }
+
+  function launch(Ctor: RecognitionConstructor): void {
+    const rec = instance(Ctor);
+    lastStartAt = clock.now();
+    try {
+      rec.start();
+      running = true;
+    } catch (error) {
+      console.error('SpeechRecognition.start failed', error);
+      active = false;
+      recognizer.onError?.('other');
+    }
+  }
+
+  function scheduleRestart(Ctor: RecognitionConstructor): void {
+    if (restartTimer !== null) return;
+    const wait = lastStartAt + RESTART_INTERVAL_MS - clock.now();
+    if (wait <= 0) {
+      launch(Ctor);
+      return;
+    }
+    restartTimer = clock.setTimeout(() => {
+      restartTimer = null;
+      if (active && !running) launch(Ctor);
+    }, wait);
+  }
+
+  function cancelRestart(): void {
+    if (restartTimer === null) return;
+    clock.clearTimeout(restartTimer);
+    restartTimer = null;
+  }
+
+  return recognizer;
+}
