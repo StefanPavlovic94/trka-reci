@@ -72,7 +72,9 @@ test.describe('home screen', () => {
 
   test('has no visible text and every interactive element has an aria-label', async ({ page }) => {
     await openHome(page);
-    const text = await page.getByTestId('home-screen').evaluate((el) => el.innerText);
+    const text = await page
+      .getByTestId('home-screen')
+      .evaluate((el) => (el as HTMLElement).innerText);
     // Only emoji and digits (the car number) are allowed on child screens.
     expect(text).toMatch(/^[\s\d\p{Extended_Pictographic}\u{FE0F}\u{200D}]*$/u);
 
