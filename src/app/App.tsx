@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import '../ui/theme.css';
 import './app.css';
 import { HomeScreen } from '../ui/screens/HomeScreen';
+import { RaceScreen } from '../ui/screens/RaceScreen';
 import { PlaceholderScreen } from '../ui/screens/PlaceholderScreen';
 import { HOME_HASH, isHomeHash, navigate, useRoute, type Route } from './router';
 
@@ -10,8 +11,10 @@ function screenFor(route: Route) {
   switch (route.name) {
     case 'home':
       return <HomeScreen />;
+    case 'race':
+      return <RaceScreen levelId={route.levelId} />;
     default:
-      // race (T-011), garage (T-029/T-030), parent screens (T-022+).
+      // garage (T-029/T-030), parent screens (T-022+).
       return <PlaceholderScreen name={route.name} />;
   }
 }
