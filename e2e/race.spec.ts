@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { installFakes } from './support/helpers';
 
 const FLAGS = [1, 2, 3, 4, 5] as const;
 const PORTRAIT = { name: 'portrait', width: 412, height: 915 } as const;
@@ -9,10 +10,20 @@ const CAR_SCREEN_X = 0.35;
 
 type Box = { x: number; y: number; width: number; height: number };
 
+/**
+ * Opens the track and waits until the race stands still at the start: with the microphone denied the
+ * car says the first word and then waits for the parent's confirmation (it never drives on its own),
+ * so the layout below is measured with the car at position 0.
+ */
 async function openRace(page: Page, levelId = 'l1') {
   await page.goto(`./#/staza/${levelId}`);
   await expect(page.getByTestId('race-screen')).toBeVisible();
+  await expect(page.getByTestId('race-screen')).toHaveAttribute('data-phase', 'waitingConfirm');
 }
+
+test.beforeEach(async ({ page }) => {
+  await installFakes(page, { micDenied: true });
+});
 
 async function box(locator: Locator): Promise<Box> {
   const b = await locator.boundingBox();
@@ -56,7 +67,7 @@ async function expectNoPageScroll(page: Page) {
   expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
 }
 
-test.describe('race screen (static)', () => {
+test.describe('race screen layout (car at the start)', () => {
   test('#/staza/l1 shows the track, 5 lowered flags, the checkered finish and the car at the start', async ({
     page,
   }) => {
@@ -71,7 +82,7 @@ test.describe('race screen (static)', () => {
     await expect(page.getByTestId('finish-line')).toBeVisible();
     const car = page.getByTestId('car');
     await expect(car).toBeVisible();
-    await expect(car).toHaveAttribute('data-state', 'idle');
+    await expect(car).toHaveAttribute('data-state', 'listening');
 
     await expect(page.getByTestId('race-car')).toHaveAttribute('data-position', '0');
 
@@ -117,9 +128,11 @@ test.describe('race screen (static)', () => {
     );
     expect(backgroundImages).toEqual([]);
 
-    // Only the number on the car's side is allowed (as on the home screen).
+    // Only the number on the car's side and the picture (emoji) in the word bubble — no letters.
     const text = await root.evaluate((el) => (el as HTMLElement).innerText);
-    expect(text).toMatch(/^[\s\d]*$/);
+    expect(text).not.toMatch(/\p{L}/u);
+    const bubbleText = await page.getByTestId('bubble').innerText();
+    expect(text.replace(bubbleText, '')).toMatch(/^[\s\d]*$/);
   });
 
   test('portrait 412×915: Kiki is big and the camera shows a part of the track', async ({

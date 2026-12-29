@@ -45,3 +45,8 @@ export async function say(page: Page, text: string | string[], opts?: SayOptions
     opts ?? {},
   ] as const);
 }
+
+/** Texts the app passed to speech synthesis so far (`__fakeSpeech.spoken`), in order. */
+export async function spokenTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...(window as unknown as FakeWindow).__fakeSpeech.spoken]);
+}

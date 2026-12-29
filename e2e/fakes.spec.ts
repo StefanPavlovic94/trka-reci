@@ -270,41 +270,16 @@ test('__TRKA_E2E__.timeScale is 0.05 before app code runs', async ({ page }) => 
   expect(E2E_TIME_SCALE).toBe(0.05);
 });
 
-test('helpers drive a race screen: startLevel, waitForListening and say', async ({ page }) => {
+test('helpers drive the real race: startLevel, waitForListening and say', async ({ page }) => {
   await installFakes(page);
-  // The real home screen and (static, T-011) race screen are used; the race controller arrives in
-  // T-018, so this stub drives the phase of the real race screen: speaking → listening, and only
-  // then starts a recognizer, like the race controller.
-  await page.addInitScript(() => {
-    const drive = (race: HTMLElement) => {
-      race.dataset.phase = 'speaking';
-      setTimeout(() => {
-        race.dataset.phase = 'listening';
-        setTimeout(() => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped browser global
-          const r = new (window as any).webkitSpeechRecognition();
-          r.continuous = true;
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- SpeechRecognitionEvent-like
-          r.onresult = (e: any) => {
-            race.dataset.heard = e.results[e.resultIndex][0].transcript;
-          };
-          r.start();
-        }, 300);
-      }, 100);
-    };
-    window.addEventListener('hashchange', () => {
-      if (location.hash !== '#/staza/l1') return;
-      const waitForRace = () => {
-        const race = document.querySelector<HTMLElement>('[data-testid="race-screen"]');
-        if (race) drive(race);
-        else requestAnimationFrame(waitForRace);
-      };
-      waitForRace();
-    });
-  });
-
   await startLevel(page, 'l1');
   await waitForListening(page);
-  expect(await say(page, 'auto')).toBe(1);
-  await expect(page.getByTestId('race-screen')).toHaveAttribute('data-heard', 'auto');
+  // The car said the word (stretched on level 1); the child repeats what the car said.
+  const spoken = await page.evaluate(() => [
+    ...(window as unknown as TestWindow).__fakeSpeech.spoken,
+  ]);
+  const word = spoken[spoken.length - 1];
+  expect(word).toBeTruthy();
+  expect(await say(page, word)).toBe(1);
+  await expect(page.getByTestId('flag-1')).toHaveAttribute('data-raised', 'true');
 });
