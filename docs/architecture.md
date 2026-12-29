@@ -556,6 +556,12 @@ Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, b
   sledeći nivo po `order` (ako postoji). Roditelj može ručno otključati (i ponovo zaključati) bilo koji
   nivo osim `l1` (`setUnlocked`).
 - Nivo sa 0 reči se prikazuje kao zaključan i ne može da se pokrene.
+- Ugovor (`core/progress/progress.ts`, sve funkcije vraćaju nov objekat, ulaz se ne menja):
+  `DEFAULT_PROGRESS` (zamrznut: `['l1']`, 0); `completeRace(progress, levelId): Progress`;
+  `setUnlocked(progress, levelId, unlocked): Progress` (`l1` ostaje otključan i kad se traži
+  zaključavanje); `isUnlocked(progress, levelId): boolean`;
+  `isPlayable(progress, levelId, wordCount): boolean` = otključan **i** `wordCount ≥ 1`.
+  `unlockedLevelIds` u rezultatu je uvek bez duplikata, sortiran po `order` i uvek sadrži `l1`.
 
 ### 9.3 Nagrade (`rewards`)
 Katalog (fiksan redosled, dodeljuje se po jedna nagrada za **svaku** završenu vožnju dok se
