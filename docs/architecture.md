@@ -239,6 +239,10 @@ export interface StatBucket {   // jedan red po (reč, lokalni dan)
   lastSuccessAt: string | null; // ISO
 }
 export interface WordStats { wordId: string; shown: number; recognized: number; confirmed: number; lastSuccessAt: string | null }
+
+// Definisani u core jer ih koristi raceMachine; platform/ports.ts ih re-eksportuje (ADR-0012).
+export type SfxName = 'engine' | 'engineSoft' | 'tink' | 'joy' | 'fanfare' | 'horn-basic' | 'horn-high' | 'horn-low' | 'horn-melody';
+export type RecognizerError = 'not-allowed' | 'unsupported' | 'network' | 'other';
 ```
 
 ### 5.2 Gde se šta čuva
@@ -348,7 +352,7 @@ export interface Clock {
   clearTimeout(id: number): void;
 }
 
-export type RecognizerError = 'not-allowed' | 'unsupported' | 'network' | 'other';
+export type { RecognizerError } from '../core/model'; // 'not-allowed' | 'unsupported' | 'network' | 'other'; ADR-0012
 export interface SpeechRecognizer {
   readonly supported: boolean;
   start(): void;                       // idempotentno; lang 'sr-RS', continuous, interimResults, maxAlternatives 5
@@ -368,7 +372,7 @@ export interface ClipPlayer {                // snimci roditeljevog glasa
   stop(): void;
 }
 
-export type SfxName = 'engine' | 'engineSoft' | 'tink' | 'joy' | 'fanfare' | 'horn-basic' | 'horn-high' | 'horn-low' | 'horn-melody';
+export type { SfxName } from '../core/model';   // definisan u core (reducer ga emituje), ADR-0012
 export interface Sfx { play(name: SfxName): Promise<void>; unlock(): void }
 
 export interface Recorder {
@@ -454,11 +458,11 @@ export function matchWord(input: MatchInput): MatchResult;
 ## 8. Tok staze — `raceMachine` (čist reducer)
 
 ```ts
-type Phase = 'speaking' | 'gap' | 'listening' | 'waitingConfirm' | 'speakingFinal'
+type Phase = 'idle' | 'speaking' | 'gap' | 'listening' | 'waitingConfirm' | 'speakingFinal'
            | 'advancing' | 'finishing' | 'finished';
 interface RaceState {
   levelId: LevelId; words: Word[];      // 5 reči (wordPicker)
-  flagIndex: number;                    // 0..4 = trenutna zastavica (reč)
+  flagIndex: number;                    // 0..words.length-1 = trenutna zastavica (reč)
   attempt: number;                      // 1..maxAttempts
   phase: Phase;
   inputMode: 'mic' | 'confirmOnly';
@@ -486,10 +490,18 @@ type RaceEffect =
 export function initRace(levelId, words, config): RaceState;
 export function raceReducer(state, event, config): { state: RaceState; effects: RaceEffect[] };
 export const TIMING = { gapMs: 600, silenceMs: 8000, driveMs: 1500, finishMs: 2000 };
+export const FINISH_FLAG = 6;                              // driveTo cilja
+export const PRAISES = ['Bravo', 'Super', 'Tako je'];
+export function praiseText(flagIndex, childName): string;  // "Bravo!" | "Bravo, <ime>!"
+export function finishText(childName, carName): string;    // "Bravo[, <ime>]! <carName> je stigao na cilj!"
 ```
 
+`initRace` vraća `phase='idle'`, `flagIndex=0`, `attempt=1`, `raisedFlags=0`, `lastOutcome=null`,
+`micNotice=false` (ADR-0012). Ignorisan događaj vraća **isti** objekat stanja i `effects=[]`; reducer ne menja ulaz.
+
 Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, bez efekata):
-1. **START / nova zastavica**: `phase=speaking`, `attempt=1`; efekti `recordStat shown`, `speakWord(slow=false)`.
+1. **START** (samo u `idle` i samo ako ima reči) **/ nova zastavica**: `phase=speaking`, `attempt=1`,
+   `lastOutcome=null`; efekti `recordStat shown`, `speakWord(slow=false)`.
    `inputMode = micEnabled ? 'mic' : 'confirmOnly'` (postavlja se u `initRace`).
 2. **SPEECH_ENDED** u `speaking`: ako `mic` → `phase=gap`, `startTimer gap 600`; ako `confirmOnly` →
    `phase=waitingConfirm` (nema timera ni automatskog napredovanja).
@@ -505,11 +517,11 @@ Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, b
 8. **PARENT_CONFIRM** u `speaking | gap | listening | waitingConfirm | speakingFinal` → **uspeh(confirmed)**.
 9. **Uspeh(kind)**: `cancelSpeech`, `stopListening`, `cancelTimer gap`, `cancelTimer silence`,
    `recordStat kind`, `sfx engine`, `speakPhrase(pohvala)`, `driveTo(flagIndex+1)`; `phase=advancing`,
-   `lastOutcome=kind`. Pohvala: rotira "Bravo!", "Super!", "Tako je!"; ako je `childName` unet,
-   dodaje se ime: "Bravo, <ime>!".
+   `lastOutcome=kind`. Pohvala: rotira "Bravo!", "Super!", "Tako je!" po zastavici (`PRAISES[flagIndex % 3]`);
+   ako je `childName` unet (posle `trim`, neprazan), dodaje se ime: "Bravo, <ime>!".
 10. **ADVANCE_DONE** u `advancing`: `raisedFlags+1`, efekat `sfx tink` (+ `confetti` i `sfx joy` ako je
     `lastOutcome ≠ fallback`). Ako ima još zastavica → sledeća zastavica (pravilo 1). Ako je to bila
-    5. → `phase=finishing`, `driveTo(6)`.
+    poslednja (5.) → `phase=finishing`, `driveTo(6)`.
 11. **FINISH_DONE** u `finishing` → `phase=finished`; efekti `sfx fanfare`, `completeRace`,
     `speakPhrase("Bravo[, <ime>]! <carName> je stigao na cilj!")`.
 12. **BUBBLE_TAP** u `gap | listening | waitingConfirm` → `stopListening`, `cancelTimer gap/silence`,
@@ -518,7 +530,7 @@ Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, b
     `stopListening`, `cancelTimer silence/gap`; ako je faza `gap | listening` → `waitingConfirm`.
 
 `raceController` (`src/game/raceController.ts`):
-- Kreira stanje (`wordPicker` + `initRace`), objavljuje ga kao signal `raceState` za UI.
+- Kreira stanje (`wordPicker` + `initRace`, faza `idle`), objavljuje ga kao signal `raceState` za UI i šalje `START`.
 - `speakWord`: ako reč ima `recordingId` i media postoji → `ClipPlayer.play(blob,{slow})`; inače
   `SpeechSynth.speak(text, {slow, stretch: level.stretchTts})`. Kad se završi → `SPEECH_ENDED`.
   `cancelSpeech` zaustavlja oba; obećanje otkazanog govora ne sme da pošalje `SPEECH_ENDED`
@@ -864,3 +876,4 @@ Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
 | [ADR-0009](decisions/ADR-0009-poredjenje-reci-cirilica-i-oblici.md) | Detalji poređenja reči |
 | [ADR-0010](decisions/ADR-0010-statistika-i-pohvala.md) | Statistika i pohvala |
 | [ADR-0011](decisions/ADR-0011-webkit-smoke-u-ci.md) | WebKit smoke u CI |
+| [ADR-0012](decisions/ADR-0012-racemachine-idle-i-tipovi-u-core.md) | `idle` faza staze; `SfxName`/`RecognizerError` u core |

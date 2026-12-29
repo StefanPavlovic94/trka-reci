@@ -110,3 +110,24 @@ export interface WordStats {
   confirmed: number;
   lastSuccessAt: string | null;
 }
+
+/**
+ * Generated sound effects (architecture §6). Defined in core because the race reducer emits them;
+ * `platform/ports.ts` re-exports this type.
+ */
+export type SfxName =
+  | 'engine'
+  | 'engineSoft'
+  | 'tink'
+  | 'joy'
+  | 'fanfare'
+  | 'horn-basic'
+  | 'horn-high'
+  | 'horn-low'
+  | 'horn-melody';
+
+/**
+ * Speech recognizer failure reasons (architecture §6). Defined in core because the race reducer
+ * receives them in `MIC_UNAVAILABLE`; `platform/ports.ts` re-exports this type.
+ */
+export type RecognizerError = 'not-allowed' | 'unsupported' | 'network' | 'other';
