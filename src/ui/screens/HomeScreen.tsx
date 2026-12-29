@@ -1,10 +1,10 @@
 // Child home screen (PRD §3.1, architecture §10): Kiki in the garage, four track maps, parent gear.
 // No visible text: every control has an aria-label instead.
 import { navigate } from '../../app/router';
-import { progress, settings } from '../../app/state';
+import { progress, settings, wordCounts } from '../../app/state';
 import { LEVELS } from '../../core/content/defaultContent';
 import type { Level } from '../../core/model';
-import { isUnlocked } from '../../core/progress/progress';
+import { isPlayable } from '../../core/progress/progress';
 import { Car } from '../components/Car';
 import { GarageBackdrop } from '../components/GarageBackdrop';
 import { GearIcon } from '../components/icons';
@@ -33,6 +33,7 @@ function LevelCard({ level, locked }: { level: Level; locked: boolean }) {
 export function HomeScreen() {
   const { carName, carNumber } = settings.value;
   const currentProgress = progress.value;
+  const counts = wordCounts.value;
 
   return (
     <section class="home" data-testid="home-screen" aria-label={strings.home.screen}>
@@ -60,7 +61,11 @@ export function HomeScreen() {
       <ul class="home__levels" aria-label={strings.home.levels}>
         {LEVELS.map((level) => (
           <li key={level.id} class="home__level">
-            <LevelCard level={level} locked={!isUnlocked(currentProgress, level.id)} />
+            {/* A level without words is shown locked too (architecture §9.2). */}
+            <LevelCard
+              level={level}
+              locked={!isPlayable(currentProgress, level.id, counts[level.id])}
+            />
           </li>
         ))}
       </ul>

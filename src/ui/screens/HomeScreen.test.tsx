@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { progress, resetState, settings } from '../../app/state';
+import { progress, resetState, settings, wordCounts } from '../../app/state';
 import { HomeScreen } from './HomeScreen';
 
 beforeEach(() => {
@@ -41,6 +41,25 @@ describe('HomeScreen', () => {
     render(<HomeScreen />);
     expect(screen.getByTestId('level-card-l2').getAttribute('data-locked')).toBe('false');
     expect(screen.getByTestId('level-card-l3').getAttribute('data-locked')).toBe('true');
+  });
+
+  it('shows a level without words as locked, even when it is unlocked', () => {
+    progress.value = { unlockedLevelIds: ['l1', 'l2'], completedRaces: 1 };
+    wordCounts.value = { l1: 0, l2: 0, l3: 8, l4: 5 };
+    render(<HomeScreen />);
+    for (const id of ['l1', 'l2']) {
+      const card = screen.getByTestId(`level-card-${id}`);
+      expect(card.getAttribute('data-locked')).toBe('true');
+      expect(card.querySelector('[data-testid="level-lock"]')).not.toBeNull();
+      fireEvent.click(card);
+    }
+    expect(window.location.hash).toBe('#/');
+  });
+
+  it('follows the word counts signal', () => {
+    wordCounts.value = { l1: 1, l2: 6, l3: 8, l4: 5 };
+    render(<HomeScreen />);
+    expect(screen.getByTestId('level-card-l1').getAttribute('data-locked')).toBe('false');
   });
 
   it('tapping an unlocked card navigates to its track', () => {
