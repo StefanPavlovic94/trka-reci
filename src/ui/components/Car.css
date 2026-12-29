@@ -1,0 +1,103 @@
+/* Car "Kiki" (architecture §10). All drawing is inline SVG; this file only sizes and animates it. */
+
+.car {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Animated groups transform around their own box, not the SVG origin. */
+.car__body,
+.car__eyes,
+.car__wheel {
+  transform-box: fill-box;
+}
+
+.car__body {
+  transform-origin: 50% 100%;
+}
+
+/* talking: gentle sway. */
+.car__body--sway {
+  animation: car-sway 1.4s ease-in-out infinite;
+}
+
+/* Friendly blink roughly every 4 s. */
+.car__eyes {
+  transform-origin: 50% 50%;
+  animation: car-blink 4s ease-in-out infinite;
+}
+
+/* Headlights are dim by default. */
+.car__headlight-glow {
+  opacity: 0;
+}
+
+/* listening: headlights shine and pulse slowly (1.25 s period = 0.8 Hz, ≤ 1 Hz). */
+.car__headlight--pulse .car__headlight-lamp {
+  fill: #ffee58;
+}
+
+.car__headlight--pulse .car__headlight-glow {
+  opacity: 0.75;
+}
+
+.car__headlight--pulse {
+  animation: car-pulse 1.25s ease-in-out infinite;
+}
+
+/* driving: wheels spin. */
+.car__wheel {
+  transform-origin: 50% 50%;
+}
+
+.car__wheel--spin {
+  animation: car-spin 0.6s linear infinite;
+}
+
+@keyframes car-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes car-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes car-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes car-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced motion: no sway, no wheel rotation; headlights stay lit without pulsing. */
+@media (prefers-reduced-motion: reduce) {
+  .car__body--sway,
+  .car__wheel--spin,
+  .car__headlight--pulse {
+    animation: none;
+  }
+}
