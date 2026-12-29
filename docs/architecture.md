@@ -817,6 +817,16 @@ Hash router (`#/...`, ADR-0002). Rute:
     prikazuje 24 SVG komadića ~1 s (`CONFETTI_MS`, CSS pad + providnost, `pointer-events: none`, `data-testid="confetti"`).
   - Koren `race-screen` nosi `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` iz `raceState`.
   - Dodir na mapu staze (HomeScreen) poziva `sfx.unlock()` i `synth.speak('')` (prazan warm-up, §11.6), pa navigira.
+- **Cilj** (T-019): posle 5. zastavice `carPosition` = 6 i `RaceStage` vozi auto i kameru kroz karirani cilj prelazom
+  `finishMs`. Na `FINISH_DONE` (faza `finished`) kontroler pušta `sfx fanfare`, izgovara `finishText` (ime auta, i
+  deteta ako je uneto) i čuva napredak (`completeRace` → `onRaceCompleted` osvežava signal `progress`, pa početni
+  ekran odmah prikazuje sledeću stazu otključanu). `RaceScreen` u fazi `finished` prikazuje sloj `race-finish`
+  (`role="group"`, `aria-label` "Cilj! Pehar", iznad staze `z-index`): `Trophy` (`ui/components/Trophy.tsx`, SVG
+  zlatni pehar, `data-testid="trophy"`, iskače kratkom CSS animacijom), prazan slot `reward-new` (ikonu nove nagrade
+  dodaje T-029; prazan je skriven) i veliko okruglo dugme kućica `go-home` (`aria-label` "Kući", ≥ 96 px) →
+  `navigate('#/', { replace: true })` (gest nazad na početnom ekranu ne pokreće ponovo završenu vožnju). Izlaskom se
+  ekran demontira i vožnja se gasi (`dispose`), a započet upis napretka se završava. Raspored: uspravno sloj stoji
+  gore, na nebu iznad auta; položeno desno od auta (auto je na ~35 % širine), pa pehar i dugme ne zaklanjaju Kikija.
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
 

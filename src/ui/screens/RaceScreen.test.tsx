@@ -164,6 +164,74 @@ describe('RaceScreen', () => {
     expect(progress.value.completedRaces).toBe(1);
   });
 
+  /** Plays l1 up to the moment the car reaches the finish line (FINISH_DONE still pending). */
+  async function driveToFinish(services: TestServices) {
+    for (let flag = 1; flag <= 5; flag++) {
+      toListening(services);
+      act(() => services.recognizer.emitResult(lastWord(services).text));
+      advance(services, TIMING.driveMs);
+      await flush();
+    }
+    expect(phase()).toBe('finishing');
+  }
+
+  it('at the finish: trophy, empty new-reward slot and the house button; fanfare and praise with the car name', async () => {
+    const services = await seeded();
+    await renderRace(services);
+    await driveToFinish(services);
+    // While the car drives through the finish there is no trophy yet.
+    expect(screen.queryByTestId('trophy')).toBeNull();
+    expect(screen.queryByTestId('go-home')).toBeNull();
+    expect(services.sfx.played).not.toContain('fanfare');
+
+    advance(services, TIMING.finishMs);
+    expect(phase()).toBe('finished');
+    const finish = screen.getByTestId('race-finish');
+    expect(finish.getAttribute('aria-label')).toBe('Cilj! Pehar');
+    expect(finish.contains(screen.getByTestId('trophy'))).toBe(true);
+    expect(screen.getByTestId('trophy').tagName.toLowerCase()).toBe('svg');
+    expect(screen.getByTestId('reward-new').childNodes).toHaveLength(0);
+    const home = screen.getByTestId('go-home');
+    expect(home.tagName).toBe('BUTTON');
+    expect(home.getAttribute('aria-label')).toBe('Kući');
+    expect(home.querySelector('svg')).toBeTruthy();
+    expect(finish.textContent).toBe('');
+
+    expect(services.sfx.played.at(-1)).toBe('fanfare');
+    expect(services.synth.texts.at(-1)).toBe('Bravo! Kiki je stigao na cilj!');
+    await flush();
+    expect(progress.value.unlockedLevelIds).toContain('l2');
+  });
+
+  it('the praise at the finish uses the car and child names from settings', async () => {
+    settings.value = { ...settings.value, carName: 'Munja', childName: 'Dete Test' };
+    const services = await seeded();
+    await renderRace(services);
+    await driveToFinish(services);
+    advance(services, TIMING.finishMs);
+    expect(services.synth.texts.at(-1)).toBe('Bravo, Dete Test! Munja je stigao na cilj!');
+  });
+
+  it('the house button goes to #/ without a history entry and ends the race', async () => {
+    const services = await seeded();
+    const view = await renderRace(services);
+    await driveToFinish(services);
+    advance(services, TIMING.finishMs);
+    await flush();
+    const historyLength = window.history.length;
+    const onHashChange = vi.fn();
+    window.addEventListener('hashchange', onHashChange);
+    fireEvent.click(screen.getByTestId('go-home'));
+    window.removeEventListener('hashchange', onHashChange);
+    expect(window.location.hash).toBe('#/');
+    expect(window.history.length).toBe(historyLength);
+    expect(onHashChange).toHaveBeenCalledTimes(1);
+    // App unmounts the screen on the route change: the race is disposed, the progress stays saved.
+    view.unmount();
+    expect(services.clock.pendingCount).toBe(0);
+    expect((await services.repo.getProgress()).unlockedLevelIds).toContain('l2');
+  });
+
   it('a tap on the bubble while listening repeats the same word without a new attempt', async () => {
     const services = await seeded();
     await renderRace(services);

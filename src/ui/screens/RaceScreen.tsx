@@ -2,7 +2,8 @@
 // controller from the app services and starts the race; on exit it disposes it. It shows the race
 // state through RaceStage (camera over the track world, ADR-0013): Kiki in the state of the phase,
 // the big word bubble above him (tap → repeat the word), the drive to the next flag, raised flags and
-// a short confetti burst. The thumb button, gear, mic banner and trophy come in later tasks. No text.
+// a short confetti burst; at the finish the trophy and the big house button (back to #/). The thumb
+// button, gear, mic banner and the new reward come in later tasks. No text.
 import { useEffect, useState } from 'preact/hooks';
 import { HOME_HASH, navigate } from '../../app/router';
 import { useServices, type AppServices } from '../../app/services';
@@ -15,7 +16,9 @@ import { readTimeScale } from '../../platform/clock';
 import type { Repository } from '../../storage/repository';
 import { Bubble } from '../components/Bubble';
 import { Confetti } from '../components/Confetti';
+import { HomeIcon } from '../components/icons';
 import { RaceStage } from '../components/RaceStage';
+import { Trophy } from '../components/Trophy';
 import { strings } from '../strings';
 import {
   carPosition,
@@ -107,7 +110,39 @@ function RacePlay({ levelId }: RaceScreenProps) {
         }
       />
       <Confetti burst={controller.confetti.value} />
+      {phase === 'finished' && <RaceFinish />}
     </section>
+  );
+}
+
+/**
+ * The finish (PRD §3.2): trophy, the slot for the new reward (`reward-new`, empty until T-029) and the
+ * big house button back to the home screen. The progress is saved by the controller (completeRace);
+ * leaving unmounts the screen, which disposes the race. `replace`: a back gesture on the home screen
+ * does not restart the finished race.
+ */
+function RaceFinish() {
+  return (
+    <div
+      class="race__finish"
+      data-testid="race-finish"
+      role="group"
+      aria-label={strings.race.finish}
+    >
+      <div class="race__trophy">
+        <Trophy />
+      </div>
+      <div class="race__reward" data-testid="reward-new" />
+      <button
+        type="button"
+        class="race__home"
+        data-testid="go-home"
+        aria-label={strings.race.goHome}
+        onClick={() => navigate(HOME_HASH, { replace: true })}
+      >
+        <HomeIcon />
+      </button>
+    </div>
   );
 }
 

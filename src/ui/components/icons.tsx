@@ -59,3 +59,22 @@ export function ArrowBackIcon() {
     </svg>
   );
 }
+
+/** House (back to the home screen). */
+export function HomeIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path
+        d="M6 24 L24 8 L42 24"
+        fill="none"
+        stroke="#C62828"
+        stroke-width="5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path d="M11 22 L24 11 L37 22 V41 H11 Z" fill="#FFF8E1" />
+      <path d="M11 22 V41 H37 V22" fill="none" stroke="#5D4037" stroke-width="3" />
+      <rect x="20" y="28" width="8" height="13" rx="1.5" fill="#1E88E5" />
+    </svg>
+  );
+}

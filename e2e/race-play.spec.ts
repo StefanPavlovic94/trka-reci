@@ -125,7 +125,7 @@ for (const viewport of [PORTRAIT, LANDSCAPE]) {
       await expect(page.getByTestId(`flag-${n}`)).toHaveAttribute('data-raised', 'true');
     }
 
-    // After the 5th success the car drives through the finish (the trophy is T-019).
+    // After the 5th success the car drives through the finish (trophy: race-finish.spec.ts).
     await expect(root).toHaveAttribute('data-phase', 'finished');
     await expect(page.getByTestId('race-car')).toHaveAttribute('data-position', '6');
 
