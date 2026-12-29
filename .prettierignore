@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+public/generated/
+package-lock.json
+# Documentation is written by hand (PRD, architecture, ADRs, plan) and by agents.
+docs/
+.autoagent/

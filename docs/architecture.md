@@ -68,6 +68,7 @@ Nema router biblioteke (mali hash router, ADR-0002).
 ├── vite.config.ts              # base "/trka-reci/", preact, pwa, vitest config
 ├── playwright.config.ts
 ├── eslint.config.js, .prettierrc, tsconfig.json
+├── tsconfig.node.json          # tipovi za config fajlove, e2e/ i tests/ (Node)
 ├── public/icon.svg             # ikonica (crveni auto), nacrtana u SVG-u
 ├── scripts/
 │   ├── verify.sh               # sve provere lokalno (kapija za svaki task)
@@ -125,6 +126,8 @@ Nema router biblioteke (mali hash router, ADR-0002).
 │           ├── HomeScreen.tsx, RaceScreen.tsx, GarageScreen.tsx
 │           └── parent/ ParentHome, LevelsScreen, LevelWordsScreen, WordEditor,
 │                       SettingsScreen, ProgressScreen, BackupScreen, AboutScreen
+├── tests/infra/                # testovi infrastrukture: lint granice slojeva, verify.sh, ci.yml,
+│                               # playwright.config, privatnost (bez analitike/spoljnih skripti/fontova)
 ├── e2e/
 │   ├── support/fakes.ts        # init script: lažni SpeechRecognition, speechSynthesis, config
 │   ├── support/helpers.ts      # enterParent(), startLevel(), sayWord(), ...
@@ -133,7 +136,8 @@ Nema router biblioteke (mali hash router, ADR-0002).
 └── docs/ (prd/, decisions/, architecture.md, plan.yaml)
 ```
 
-Unit testovi stoje **pored koda**: `foo.ts` → `foo.test.ts` (ili `.test.tsx`).
+Unit testovi stoje **pored koda**: `foo.ts` → `foo.test.ts` (ili `.test.tsx`). Izuzetak su testovi
+konfiguracije/infrastrukture (koji nemaju modul u `src/`): oni su u `tests/infra/`.
 
 Pravila zavisnosti između slojeva (proverava ih review; lint pravilo `no-restricted-imports`
 u T-001):
