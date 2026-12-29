@@ -788,7 +788,7 @@ Hash router (`#/...`, ADR-0002). Rute:
   `groundY = height · (1 − GRASS_SCREEN_FRACTION)` (uspravno 0,2 — trava za palac; položeno 0,04);
   `x = CAR_SCREEN_X · width − scale · positionX(position)`, `y = groundY − scale · BAND_BOTTOM`; transform sveta je
   `worldTransform()` = `translate(x px, y px) scale(scale)` uz `transform-origin: 0 0`.
-  `RaceStage` props: `{ position, raisedFlags, carState, carNumber, carName, bubble?: ComponentChildren, driveMs? }`
+  `RaceStage` props: `{ position, raisedFlags, carState, carSteadyLights?, carNumber, carName, bubble?: ComponentChildren, driveMs? }`
   (`driveMs` podrazumevano `TIMING.driveMs`; ekran prosleđuje već skalirano trajanje, za cilj `finishMs`). Prozor je
   `overflow: clip` (nije skrol-kontejner). Bez `ResizeObserver`-a koristi `resize` događaj prozora.
   `race-car` je HTML sloj u svetu pozicioniran `transform`-om; promena `position` pokreće istu CSS tranziciju na
@@ -797,6 +797,26 @@ Hash router (`#/...`, ADR-0002). Rute:
 - **Bubble** je u svetu, iznad auta (prati ga kamerom), širok ≥ 0,7 × širina auta, slika reči (emoji/slika)
   zauzima većinu oblačića; ceo oblačić je u prozoru.
   `Flag` ima stanje spuštena/podignuta (`data-raised`; zastavica klizi uz jarbol CSS tranzicijom).
+- **Igriva staza** (T-018):
+  - `RaceScreen` (samo za otključan nivo) pri ulasku pravi `createRaceController` iz `AppServices` (+ `settings`
+    kakva su pri ulasku; `onRaceCompleted` osvežava signal `progress`), poziva `start()`, a pri izlasku (unmount)
+    `dispose()`. `App` ekranu daje `key = levelId` (nova vožnja za svaki nivo).
+  - Čiste funkcije prikaza su u `ui/screens/raceView.ts`: `carStateForPhase(phase)` (mapiranje iznad),
+    `hasSteadyLights(phase)` (`waitingConfirm` → `Car` prop `steadyLights`, kroz `RaceStage` prop `carSteadyLights`),
+    `carPosition(state)` (`advancing` → `raisedFlags + 1` odmah, da auto i kamera krenu; `finishing|finished` → 6;
+    inače `raisedFlags` — zastavica se podiže na `ADVANCE_DONE`, kad auto stigne), `driveDurationMs(phase, timeScale)`
+    (`driveMs`, za cilj `finishMs`, puta `readTimeScale(window)` iz `platform/clock` — isto čekanje kao u kontroleru),
+    `showsBubble(phase)` (oblačić u `speaking | gap | listening | waitingConfirm | speakingFinal`; tokom vožnje i na
+    cilju nema oblačića).
+  - `Bubble` (`ui/components/Bubble.tsx`): `{ image: WordImage, mediaSrc?, label, onTap }`; dugme (`aria-label`
+    "Ponovi reč") koje popunjava slot `race-bubble` (180 × 180 sveta = 0,75 × širina auta); SVG oblačić sa repom
+    nadole, emoji ~60 % širine ili fotografija 78 %; bez teksta reči; dodir → `controller.tapBubble()`; pojavljuje se
+    samo prelivom providnosti (ne smanjuje se). Fotografiju (`media`) `RaceScreen` čita iz repo-a i pravi object URL
+    (oslobađa ga pri promeni/izlasku); dok je nema → emoji 🖼️ (T-025 to zamenjuje komponentom `WordImage`).
+  - `Confetti` (`ui/components/Confetti.tsx`): prop `burst` (signal-brojač `controller.confetti`); svaka promena
+    prikazuje 24 SVG komadića ~1 s (`CONFETTI_MS`, CSS pad + providnost, `pointer-events: none`, `data-testid="confetti"`).
+  - Koren `race-screen` nosi `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` iz `raceState`.
+  - Dodir na mapu staze (HomeScreen) poziva `sfx.unlock()` i `synth.speak('')` (prazan warm-up, §11.6), pa navigira.
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
 
@@ -817,7 +837,8 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `race-bubble` | slot za oblačić iznad auta (u `race-world`, samo kad ekran prosledi `bubble`) |
 | `flag-<1..5>` + `data-raised` | zastavice |
 | `finish-line` | karirani cilj |
-| `bubble` | oblačić |
+| `bubble` + `data-image-kind` (`emoji`/`media`), `bubble-image` | oblačić i slika u njemu |
+| `confetti` | konfete (~1 s posle zastavice) |
 | `parent-confirm` | palac |
 | `mic-banner` | poruka o mikrofonu |
 | `trophy`, `reward-new`, `go-home` | kraj staze |
