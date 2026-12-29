@@ -1,14 +1,72 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { App } from './App';
+import { navigate } from './router';
+
+async function goTo(hash: string) {
+  await act(async () => {
+    window.location.hash = hash;
+    window.dispatchEvent(new Event('hashchange'));
+  });
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '#/');
+});
 
 afterEach(cleanup);
 
 describe('App', () => {
-  it('renders the temporary garage shell', () => {
+  it('renders the home screen inside the app shell on #/', () => {
     render(<App />);
     const shell = screen.getByTestId('app-shell');
     expect(shell.tagName).toBe('MAIN');
-    expect(shell.classList.contains('app')).toBe(true);
+    expect(shell.getAttribute('data-route')).toBe('home');
+    expect(screen.getByTestId('home-screen')).toBeTruthy();
+  });
+
+  it.each([
+    ['#/staza/l1', 'race'],
+    ['#/garaza', 'garage'],
+    ['#/roditelj', 'parentHome'],
+    ['#/roditelj/nivoi/l2', 'parentLevelWords'],
+    ['#/roditelj/o-igri', 'parentAbout'],
+  ])('maps %s to a placeholder screen for %s', async (hash, name) => {
+    render(<App />);
+    await goTo(hash);
+    expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe(name);
+    expect(screen.getByTestId(`placeholder-${name}`)).toBeTruthy();
+    expect(screen.queryByTestId('home-screen')).toBeNull();
+  });
+
+  it('follows navigation from the home screen and back', async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-car'));
+      window.dispatchEvent(new Event('hashchange'));
+    });
+    expect(screen.getByTestId('placeholder-garage')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('back'));
+      window.dispatchEvent(new Event('hashchange'));
+    });
+    expect(window.location.hash).toBe('#/');
+    expect(screen.getByTestId('home-screen')).toBeTruthy();
+  });
+
+  it('shows home for an unknown route and normalizes the hash to #/', async () => {
+    render(<App />);
+    await goTo('#/nepoznato');
+    expect(screen.getByTestId('home-screen')).toBeTruthy();
+    expect(window.location.hash).toBe('#/');
+  });
+
+  it('navigate with replace updates the route without a new history entry', async () => {
+    render(<App />);
+    const before = window.history.length;
+    await act(async () => navigate('#/garaza', { replace: true }));
+    expect(window.location.hash).toBe('#/garaza');
+    expect(window.history.length).toBe(before);
+    expect(screen.getByTestId('placeholder-garage')).toBeTruthy();
   });
 });

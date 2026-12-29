@@ -6,7 +6,14 @@ body {
 }
 
 body {
-  background: #b71c1c;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   touch-action: manipulation;
 }
 
@@ -18,6 +25,4 @@ body {
 .app {
   min-height: 100vh;
   min-height: 100dvh;
-  /* Garage: deep red background (temporary shell until the home screen exists). */
-  background: #b71c1c;
 }

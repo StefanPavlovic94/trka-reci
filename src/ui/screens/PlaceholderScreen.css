@@ -1,0 +1,8 @@
+.placeholder-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) 12px
+    calc(12px + var(--safe-left));
+  background: var(--color-bg);
+}
