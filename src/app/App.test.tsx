@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { App } from './App';
 import { navigate } from './router';
+import { withServices } from './testServices';
 
 async function goTo(hash: string) {
   await act(async () => {
@@ -18,7 +19,7 @@ afterEach(cleanup);
 
 describe('App', () => {
   it('renders the home screen inside the app shell on #/', () => {
-    render(<App />);
+    render(withServices(<App />));
     const shell = screen.getByTestId('app-shell');
     expect(shell.tagName).toBe('MAIN');
     expect(shell.getAttribute('data-route')).toBe('home');
@@ -31,7 +32,7 @@ describe('App', () => {
     ['#/roditelj/nivoi/l2', 'parentLevelWords'],
     ['#/roditelj/o-igri', 'parentAbout'],
   ])('maps %s to a placeholder screen for %s', async (hash, name) => {
-    render(<App />);
+    render(withServices(<App />));
     await goTo(hash);
     expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe(name);
     expect(screen.getByTestId(`placeholder-${name}`)).toBeTruthy();
@@ -39,7 +40,7 @@ describe('App', () => {
   });
 
   it('renders the race screen on #/staza/l1', async () => {
-    render(<App />);
+    render(withServices(<App />));
     await goTo('#/staza/l1');
     expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('race');
     expect(screen.getByTestId('race-screen')).toBeTruthy();
@@ -47,7 +48,7 @@ describe('App', () => {
   });
 
   it.each(['#/staza/l9', '#/staza/l3'])('redirects %s (invalid or locked) to #/', async (hash) => {
-    render(<App />);
+    render(withServices(<App />));
     await goTo(hash);
     expect(window.location.hash).toBe('#/');
     expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('home');
@@ -56,7 +57,7 @@ describe('App', () => {
   });
 
   it('follows navigation from the home screen and back', async () => {
-    render(<App />);
+    render(withServices(<App />));
     await act(async () => {
       fireEvent.click(screen.getByTestId('home-car'));
       window.dispatchEvent(new Event('hashchange'));
@@ -71,14 +72,14 @@ describe('App', () => {
   });
 
   it('shows home for an unknown route and normalizes the hash to #/', async () => {
-    render(<App />);
+    render(withServices(<App />));
     await goTo('#/nepoznato');
     expect(screen.getByTestId('home-screen')).toBeTruthy();
     expect(window.location.hash).toBe('#/');
   });
 
   it('navigate with replace updates the route without a new history entry', async () => {
-    render(<App />);
+    render(withServices(<App />));
     const before = window.history.length;
     await act(async () => navigate('#/garaza', { replace: true }));
     expect(window.location.hash).toBe('#/garaza');

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { progress, resetState, settings, wordCounts } from '../../app/state';
+import { createTestServices, withServices } from '../../app/testServices';
 import { HomeScreen } from './HomeScreen';
 
 beforeEach(() => {
@@ -16,7 +17,7 @@ const levelIds = ['l1', 'l2', 'l3', 'l4'] as const;
 
 describe('HomeScreen', () => {
   it('shows four level cards: l1 unlocked, l2–l4 locked with a padlock', () => {
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     for (const id of levelIds) {
       const card = screen.getByTestId(`level-card-${id}`);
       const locked = id !== 'l1';
@@ -28,7 +29,7 @@ describe('HomeScreen', () => {
   });
 
   it('colors an unlocked map with the level color and a locked one grey', () => {
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     const l1 = screen.getByTestId('level-card-l1');
     const l2 = screen.getByTestId('level-card-l2');
     expect(l1.innerHTML).toContain('#FFC107');
@@ -38,7 +39,7 @@ describe('HomeScreen', () => {
 
   it('follows the progress signal', () => {
     progress.value = { unlockedLevelIds: ['l1', 'l2'], completedRaces: 1 };
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     expect(screen.getByTestId('level-card-l2').getAttribute('data-locked')).toBe('false');
     expect(screen.getByTestId('level-card-l3').getAttribute('data-locked')).toBe('true');
   });
@@ -46,7 +47,7 @@ describe('HomeScreen', () => {
   it('shows a level without words as locked, even when it is unlocked', () => {
     progress.value = { unlockedLevelIds: ['l1', 'l2'], completedRaces: 1 };
     wordCounts.value = { l1: 0, l2: 0, l3: 8, l4: 5 };
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     for (const id of ['l1', 'l2']) {
       const card = screen.getByTestId(`level-card-${id}`);
       expect(card.getAttribute('data-locked')).toBe('true');
@@ -58,31 +59,43 @@ describe('HomeScreen', () => {
 
   it('follows the word counts signal', () => {
     wordCounts.value = { l1: 1, l2: 6, l3: 8, l4: 5 };
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     expect(screen.getByTestId('level-card-l1').getAttribute('data-locked')).toBe('false');
   });
 
   it('tapping an unlocked card navigates to its track', () => {
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     fireEvent.click(screen.getByTestId('level-card-l1'));
     expect(window.location.hash).toBe('#/staza/l1');
   });
 
+  it('tapping an unlocked card unlocks audio and warms up speech synthesis (§11.6)', () => {
+    const services = createTestServices();
+    render(withServices(<HomeScreen />, services));
+    fireEvent.click(screen.getByTestId('level-card-l1'));
+    expect(services.sfx.unlockCount).toBe(1);
+    expect(services.synth.texts).toEqual(['']);
+    expect(window.location.hash).toBe('#/staza/l1');
+  });
+
   it('tapping a locked card does nothing', () => {
-    render(<HomeScreen />);
+    const services = createTestServices();
+    render(withServices(<HomeScreen />, services));
     fireEvent.click(screen.getByTestId('level-card-l3'));
     expect(window.location.hash).toBe('#/');
+    expect(services.sfx.unlockCount).toBe(0);
+    expect(services.synth.texts).toEqual([]);
   });
 
   it('tapping the car opens the garage', () => {
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     fireEvent.click(screen.getByTestId('home-car'));
     expect(window.location.hash).toBe('#/garaza');
   });
 
   it('shows the car with the name and number from settings, inside the garage', () => {
     settings.value = { ...settings.value, carName: 'Bobi', carNumber: 12 };
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     const homeCar = screen.getByTestId('home-car');
     expect(homeCar.getAttribute('aria-label')).toBe('Bobi, garaža');
     expect(screen.getByTestId('car-number').textContent).toBe('12');
@@ -90,14 +103,14 @@ describe('HomeScreen', () => {
   });
 
   it('shows the parent gear, which does nothing on tap for now', () => {
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     const gear = screen.getByTestId('parent-gear');
     fireEvent.click(gear);
     expect(window.location.hash).toBe('#/');
   });
 
   it('every interactive element has a Serbian aria-label', () => {
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     const buttons = screen.getByTestId('home-screen').querySelectorAll('button');
     expect(buttons.length).toBe(6); // car, gear, 4 cards
     const labels = [...buttons].map((b) => b.getAttribute('aria-label'));
@@ -112,7 +125,7 @@ describe('HomeScreen', () => {
   });
 
   it('has no visible text except the car number', () => {
-    render(<HomeScreen />);
+    render(withServices(<HomeScreen />));
     const text = (screen.getByTestId('home-screen').textContent ?? '').replace(/\s/g, '');
     expect(text).toMatch(/^\d*$/);
   });

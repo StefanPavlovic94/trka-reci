@@ -12,7 +12,8 @@ function screenFor(route: Route) {
     case 'home':
       return <HomeScreen />;
     case 'race':
-      return <RaceScreen levelId={route.levelId} />;
+      // A new screen (and race) for every level.
+      return <RaceScreen key={route.levelId} levelId={route.levelId} />;
     default:
       // garage (T-029/T-030), parent screens (T-022+).
       return <PlaceholderScreen name={route.name} />;

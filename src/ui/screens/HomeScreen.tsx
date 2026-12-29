@@ -1,6 +1,7 @@
 // Child home screen (PRD §3.1, architecture §10): Kiki in the garage, four track maps, parent gear.
 // No visible text: every control has an aria-label instead.
 import { navigate } from '../../app/router';
+import { useServices } from '../../app/services';
 import { progress, settings, wordCounts } from '../../app/state';
 import { LEVELS } from '../../core/content/defaultContent';
 import type { Level } from '../../core/model';
@@ -13,6 +14,14 @@ import { strings } from '../strings';
 import './HomeScreen.css';
 
 function LevelCard({ level, locked }: { level: Level; locked: boolean }) {
+  const { sfx, synth } = useServices();
+  const start = () => {
+    // iOS lets audio and speech start only from a gesture (architecture §11.6): unlock the
+    // AudioContext and warm up speech synthesis with an empty utterance before the race starts.
+    sfx.unlock();
+    synth.speak('').catch(() => {});
+    navigate(`#/staza/${level.id}`);
+  };
   return (
     <button
       type="button"
@@ -23,7 +32,7 @@ function LevelCard({ level, locked }: { level: Level; locked: boolean }) {
       // Not `disabled`: a locked card stays focusable/tappable and simply does nothing.
       aria-disabled={locked ? 'true' : undefined}
       style={{ '--level-color': level.color }}
-      onClick={locked ? undefined : () => navigate(`#/staza/${level.id}`)}
+      onClick={locked ? undefined : start}
     >
       <LevelMap color={level.color} locked={locked} />
     </button>
