@@ -1,12 +1,15 @@
 // A track flag (architecture §10): a pole with a colored pennant that is lowered until the car
 // reaches it and then raised to the top. Drawn in SVG; must be rendered inside the Track <svg>.
+// Sizes are world units (trackLayout.ts).
+import {
+  PENNANT_HEIGHT as CLOTH_HEIGHT,
+  PENNANT_WIDTH as CLOTH_WIDTH,
+  POLE_HEIGHT,
+  POLE_KNOB_RADIUS,
+} from './trackLayout';
 
-/** Pole height in viewBox units. */
-export const POLE_HEIGHT = 130;
-const CLOTH_WIDTH = 50;
-const CLOTH_HEIGHT = 34;
 /** How far the pennant slides down the pole when lowered. */
-export const LOWERED_OFFSET = POLE_HEIGHT - CLOTH_HEIGHT - 8;
+export const LOWERED_OFFSET = POLE_HEIGHT - CLOTH_HEIGHT - 12;
 
 export interface FlagProps {
   /** 1..5, used for the test id `flag-<n>`. */
@@ -26,17 +29,24 @@ export function Flag({ index, x, y, color, raised }: FlagProps) {
       data-raised={String(raised)}
       transform={`translate(${x} ${y})`}
     >
-      <ellipse cx="0" cy="0" rx="9" ry="3.5" fill="#33691E" opacity="0.45" />
+      <ellipse cx="0" cy="0" rx="14" ry="5" fill="#33691E" opacity="0.45" />
       <line
         x1="0"
         y1="0"
         x2="0"
         y2={-POLE_HEIGHT}
         stroke="#37474F"
-        stroke-width="5"
+        stroke-width="8"
         stroke-linecap="round"
       />
-      <circle cx="0" cy={-POLE_HEIGHT - 4} r="6" fill="#FFD54F" stroke="#37474F" stroke-width="2" />
+      <circle
+        cx="0"
+        cy={-POLE_HEIGHT - POLE_KNOB_RADIUS + 3}
+        r={POLE_KNOB_RADIUS}
+        fill="#FFD54F"
+        stroke="#37474F"
+        stroke-width="3"
+      />
       <g
         class={raised ? 'flag__cloth flag__cloth--raised' : 'flag__cloth'}
         data-testid={`flag-${index}-cloth`}
@@ -44,14 +54,14 @@ export function Flag({ index, x, y, color, raised }: FlagProps) {
       >
         <path
           data-testid={`flag-${index}-pennant`}
-          d={`M2 ${-POLE_HEIGHT + 2} Q${CLOTH_WIDTH / 2} ${-POLE_HEIGHT - 6} ${CLOTH_WIDTH} ${
-            -POLE_HEIGHT + 4
-          } L${CLOTH_WIDTH - 6} ${-POLE_HEIGHT + CLOTH_HEIGHT / 2 + 2} L${CLOTH_WIDTH} ${
+          d={`M3 ${-POLE_HEIGHT + 3} Q${CLOTH_WIDTH / 2} ${-POLE_HEIGHT - 9} ${CLOTH_WIDTH} ${
+            -POLE_HEIGHT + 6
+          } L${CLOTH_WIDTH - 10} ${-POLE_HEIGHT + CLOTH_HEIGHT / 2 + 3} L${CLOTH_WIDTH} ${
             -POLE_HEIGHT + CLOTH_HEIGHT
-          } Q${CLOTH_WIDTH / 2} ${-POLE_HEIGHT + CLOTH_HEIGHT - 8} 2 ${-POLE_HEIGHT + CLOTH_HEIGHT} Z`}
+          } Q${CLOTH_WIDTH / 2} ${-POLE_HEIGHT + CLOTH_HEIGHT - 12} 3 ${-POLE_HEIGHT + CLOTH_HEIGHT} Z`}
           fill={color}
           stroke="#37474F"
-          stroke-width="2"
+          stroke-width="3"
           stroke-linejoin="round"
         />
       </g>

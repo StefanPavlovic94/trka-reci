@@ -1,0 +1,46 @@
+/* Race stage (architecture §10, ADR-0013): the camera window shows a part of the track world. */
+
+.race-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* clip: the window is never a scroll container (focus/scrollIntoView cannot move the camera). */
+  overflow: clip;
+  background: #81d4fa; /* same as the track sky */
+}
+
+/* The world is laid out 1 unit = 1 px and placed by the camera transform (translate + scale). */
+.race-stage__world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.race-stage__car,
+.race-stage__bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.race-stage__car {
+  pointer-events: none;
+}
+
+/* The bubble slot centers whatever bubble the screen passes in. */
+.race-stage__bubble {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .race-stage__world,
+  .race-stage__car,
+  .race-stage__bubble {
+    transition: none !important;
+  }
+}

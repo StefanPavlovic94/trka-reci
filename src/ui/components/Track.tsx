@@ -1,16 +1,22 @@
-// Side view of the race track (PRD §3.2, §6; architecture §10): sky, hills, asphalt with a dashed
-// center line, 5 colored flags and a checkered finish. Inline SVG only, no text. The drawing keeps
-// its proportions (viewBox + preserveAspectRatio) and scales to the width of its container.
+// Side view of the race track (PRD §3.2, §6; architecture §10, ADR-0013): sky, hills, asphalt with a
+// dashed center line, 5 colored flags and a checkered finish. Inline SVG only, no text. The SVG is the
+// whole track "world" (viewBox in world units); RaceStage sizes it 1 unit = 1 px and the camera scales
+// and shifts it. The background reaches far beyond the start and the finish, so the camera window is
+// always filled.
 import { Flag } from './Flag';
 import {
+  CURB_HEIGHT,
+  FINISH_BANNER_TOP,
   FINISH_POSITION,
+  FINISH_SQUARE,
   FLAG_BASE_Y,
   FLAG_COUNT,
   ROAD_BOTTOM,
   ROAD_CENTER_Y,
   ROAD_TOP,
-  TRACK_HEIGHT,
-  TRACK_WIDTH,
+  START_X,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
   trackLayout,
 } from './trackLayout';
 import './Track.css';
@@ -63,6 +69,35 @@ function Checkers({
   return <>{cells}</>;
 }
 
+/**
+ * A row of rolling hills across the whole world: bumps of width `period`, whose tops rise
+ * `heights[i]` above `baseY`, closed down to `bottomY`.
+ */
+function hillsPath(
+  baseY: number,
+  bottomY: number,
+  period: number,
+  offset: number,
+  heights: number[],
+) {
+  let d = `M0 ${bottomY} L${offset - period} ${baseY}`;
+  for (let i = 0, x = offset - period; x < WORLD_WIDTH; i++, x += period) {
+    const top = baseY - heights[i % heights.length];
+    d += ` C${x + period * 0.3} ${top} ${x + period * 0.7} ${top} ${x + period} ${baseY}`;
+  }
+  return `${d} L${WORLD_WIDTH} ${bottomY} Z`;
+}
+
+/** Clouds spread over the whole sky: [x, y, scale]. */
+const CLOUDS: readonly (readonly [number, number, number])[] = Array.from(
+  { length: Math.ceil(WORLD_WIDTH / 360) },
+  (_, i) => [
+    120 + i * 360 + (i % 3) * 40,
+    [1180, 1440, 1020, 1300, 1560, 900][i % 6],
+    [1.7, 1.2, 1.5, 1.0, 0.9, 1.3][i % 6],
+  ],
+);
+
 function Cloud({ x, y, scale }: { x: number; y: number; scale: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`} fill="#FFFFFF">
@@ -75,38 +110,38 @@ function Cloud({ x, y, scale }: { x: number; y: number; scale: number }) {
 
 /** Finish: a checkered band across the asphalt and a checkered banner on two poles above it. */
 function Finish({ x }: { x: number }) {
-  const square = 12;
-  const bannerCols = 6;
+  const square = FINISH_SQUARE;
+  const bannerCols = 8;
   const bannerLeft = x - (bannerCols * square) / 2;
-  const bannerTop = 176;
+  const bannerTop = FINISH_BANNER_TOP;
   return (
     <g class="track__finish" data-testid="finish-line">
       <Checkers
         x={x - square}
         y={ROAD_TOP}
         cols={2}
-        rows={(ROAD_BOTTOM - ROAD_TOP) / square}
+        rows={Math.round((ROAD_BOTTOM - ROAD_TOP) / square)}
         size={square}
       />
-      {[bannerLeft - 4, bannerLeft + bannerCols * square + 4].map((poleX) => (
+      {[bannerLeft - 6, bannerLeft + bannerCols * square + 6].map((poleX) => (
         <line
           key={poleX}
           x1={poleX}
           y1={FLAG_BASE_Y}
           x2={poleX}
-          y2={bannerTop - 8}
+          y2={bannerTop + 4}
           stroke="#37474F"
-          stroke-width="6"
+          stroke-width="8"
           stroke-linecap="round"
         />
       ))}
       <rect
-        x={bannerLeft - 2}
-        y={bannerTop - 2}
-        width={bannerCols * square + 4}
-        height={2 * square + 4}
+        x={bannerLeft - 4}
+        y={bannerTop - 4}
+        width={bannerCols * square + 8}
+        height={2 * square + 8}
         fill="#37474F"
-        rx="3"
+        rx="4"
       />
       <Checkers x={bannerLeft} y={bannerTop} cols={bannerCols} rows={2} size={square} />
     </g>
@@ -122,7 +157,7 @@ export function Track({ raisedFlags = 0 }: TrackProps) {
     <svg
       class="track"
       data-testid="track"
-      viewBox={`0 0 ${TRACK_WIDTH} ${TRACK_HEIGHT}`}
+      viewBox={`0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}`}
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
       focusable="false"
@@ -133,48 +168,53 @@ export function Track({ raisedFlags = 0 }: TrackProps) {
         data-testid="track-sky"
         x="0"
         y="0"
-        width={TRACK_WIDTH}
-        height={TRACK_HEIGHT}
+        width={WORLD_WIDTH}
+        height={WORLD_HEIGHT}
         fill={SKY}
       />
-      <rect x="0" y="140" width={TRACK_WIDTH} height="130" fill={SKY_LOW} />
-      <circle cx="110" cy="72" r="36" fill="#FFEB3B" />
-      <circle cx="110" cy="72" r="48" fill="#FFF59D" opacity="0.45" />
-      <Cloud x={340} y={78} scale={1} />
-      <Cloud x={720} y={58} scale={0.8} />
+      <rect x="0" y={ROAD_TOP - 420} width={WORLD_WIDTH} height="420" fill={SKY_LOW} />
+      <circle cx={START_X - 150} cy={ROAD_TOP - 190} r="70" fill="#FFF59D" opacity="0.45" />
+      <circle cx={START_X - 150} cy={ROAD_TOP - 190} r="50" fill="#FFEB3B" />
+      {CLOUDS.map(([x, y, scale]) => (
+        <Cloud key={x} x={x} y={y} scale={scale} />
+      ))}
 
       {/* Two rows of rolling hills. */}
       <path
         data-testid="track-hills"
-        d="M0 250 C80 170 170 170 260 230 C340 160 470 150 560 225 C650 165 760 150 850 220 C910 180 970 180 1000 200 L1000 280 L0 280 Z"
+        d={hillsPath(ROAD_TOP - 60, ROAD_TOP, 520, 0, [190, 140, 220, 160])}
         fill="#AED581"
       />
-      <path
-        d="M0 265 C120 205 230 210 330 255 C440 200 560 205 660 255 C760 210 880 205 1000 250 L1000 290 L0 290 Z"
-        fill="#9CCC65"
+      <path d={hillsPath(ROAD_TOP - 20, ROAD_TOP, 400, 170, [90, 120, 70, 110])} fill="#9CCC65" />
+      <rect
+        data-testid="track-grass"
+        x="0"
+        y={ROAD_TOP - 30}
+        width={WORLD_WIDTH}
+        height={WORLD_HEIGHT - (ROAD_TOP - 30)}
+        fill={GRASS}
       />
-      <rect x="0" y="270" width={TRACK_WIDTH} height={TRACK_HEIGHT - 270} fill={GRASS} />
 
       {/* Asphalt with curbs and a dashed center line. */}
-      <rect x="0" y={ROAD_TOP - 4} width={TRACK_WIDTH} height="4" fill={CURB} />
+      <rect x="0" y={ROAD_TOP - CURB_HEIGHT} width={WORLD_WIDTH} height={CURB_HEIGHT} fill={CURB} />
       <rect
         data-testid="track-road"
         x="0"
         y={ROAD_TOP}
-        width={TRACK_WIDTH}
+        width={WORLD_WIDTH}
         height={ROAD_BOTTOM - ROAD_TOP}
         fill={ASPHALT}
       />
-      <rect x="0" y={ROAD_BOTTOM} width={TRACK_WIDTH} height="4" fill={CURB} />
+      <rect x="0" y={ROAD_BOTTOM} width={WORLD_WIDTH} height={CURB_HEIGHT} fill={CURB} />
       <line
         data-testid="track-center-line"
         x1="0"
         y1={ROAD_CENTER_Y}
-        x2={TRACK_WIDTH}
+        x2={WORLD_WIDTH}
         y2={ROAD_CENTER_Y}
         stroke="#FFFFFF"
-        stroke-width="5"
-        stroke-dasharray="30 22"
+        stroke-width="6"
+        stroke-dasharray="40 30"
       />
 
       <Finish x={finishX} />
