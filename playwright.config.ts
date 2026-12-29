@@ -10,7 +10,10 @@ export const chromiumExecutablePath = process.env.PW_CHROMIUM_PATH || undefined;
  * Fake microphone for voice recording in e2e (architecture §13.2): auto-accept the media prompt and
  * feed a synthetic audio device. Speech recognition/synthesis are faked by e2e/support/fakes.ts.
  */
-export const fakeMediaArgs = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
+export const fakeMediaArgs = [
+  '--use-fake-ui-for-media-stream',
+  '--use-fake-device-for-media-stream',
+];
 
 export default defineConfig({
   testDir: './e2e',
