@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/preact';
+import { MemoryRepository } from '../storage/memoryRepository';
+import { createSettingsStore } from '../storage/settingsStore';
 import { ServicesContext, useServices, type AppServices } from './services';
 
 afterEach(cleanup);
@@ -11,7 +13,10 @@ function Probe({ onServices }: { onServices: (s: AppServices) => void }) {
 
 describe('ServicesContext', () => {
   it('useServices returns the provided services', () => {
-    const services: AppServices = {};
+    const services: AppServices = {
+      repo: new MemoryRepository(),
+      settingsStore: createSettingsStore(() => ({ getItem: () => null, setItem: () => {} })),
+    };
     let received: AppServices | undefined;
     render(
       <ServicesContext.Provider value={services}>

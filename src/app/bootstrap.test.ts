@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS } from '../core/settings/settings';
+import { MemoryRepository } from '../storage/memoryRepository';
+import { SETTINGS_KEY, createSettingsStore } from '../storage/settingsStore';
+import { bootstrap } from './bootstrap';
+import { progress, resetState, settings, wordCounts } from './state';
+
+afterEach(() => {
+  resetState();
+  vi.restoreAllMocks();
+});
+
+const settingsStore = createSettingsStore(() => ({
+  getItem: (k) => (k === SETTINGS_KEY ? JSON.stringify({ carNumber: 12 }) : null),
+  setItem: () => {},
+}));
+
+describe('bootstrap', () => {
+  it('seeds a fresh repository, loads the state and returns the services', async () => {
+    const repo = new MemoryRepository();
+    const services = await bootstrap({
+      openRepository: async () => repo,
+      fallbackRepository: () => {
+        throw new Error('not used');
+      },
+      settingsStore,
+    });
+    expect(services.repo).toBe(repo);
+    expect(services.settingsStore).toBe(settingsStore);
+    expect(await repo.listWords('l1')).toHaveLength(6);
+    expect(progress.value.unlockedLevelIds).toEqual(['l1']);
+    expect(wordCounts.value).toEqual({ l1: 6, l2: 6, l3: 8, l4: 5 });
+    expect(settings.value).toEqual({ ...DEFAULT_SETTINGS, carNumber: 12 });
+  });
+
+  it('keeps existing data: progress of an already seeded repository is loaded, not reset', async () => {
+    const repo = new MemoryRepository();
+    const deps = {
+      openRepository: async () => repo,
+      fallbackRepository: () => repo,
+      settingsStore,
+    };
+    await bootstrap(deps);
+    await repo.saveProgress({ unlockedLevelIds: ['l1', 'l3'], completedRaces: 5 });
+    await repo.deleteWord('l1-uuu');
+    await bootstrap(deps);
+    expect(progress.value).toEqual({ unlockedLevelIds: ['l1', 'l3'], completedRaces: 5 });
+    expect(wordCounts.value.l1).toBe(5);
+  });
+
+  it('falls back to the in-memory repository when IndexedDB cannot be opened', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fallback = new MemoryRepository();
+    const services = await bootstrap({
+      openRepository: () => Promise.reject(new Error('blocked')),
+      fallbackRepository: () => fallback,
+      settingsStore,
+    });
+    expect(services.repo).toBe(fallback);
+    expect(await fallback.listWords('l2')).toHaveLength(6);
+    expect(progress.value.unlockedLevelIds).toEqual(['l1']);
+    expect(error).toHaveBeenCalled();
+  });
+});
