@@ -637,6 +637,14 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `#/roditelj/backup` | BackupScreen | izvoz/uvoz `.trka.json` + uvoz `.gtb` |
 | `#/roditelj/o-igri` | AboutScreen | |
 
+- `src/app/router.ts`: `parseRoute(hash): Route` je čista funkcija; `Route` je unija po `name`:
+  `home`, `race {levelId}`, `garage`, `parentHome`, `parentLevels`, `parentLevelWords {levelId}`,
+  `wordNew {levelId}` (`…/nova`), `wordEdit {wordId}` (`#/roditelj/rec/:wordId`, dekodiran
+  `decodeURIComponent`), `parentSettings`, `parentProgress`, `parentBackup`, `parentAbout`.
+  Nepoznata ruta, višak segmenata i nepostojeći `levelId` (npr. `l9`) → `home`; `App` tada
+  zamenjuje hash u `#/` bez novog unosa u istoriji (`navigate('#/', { replace: true })`).
+  Zaključan (ali postojeći) nivo ruter ne proverava — to radi ekran (RaceScreen).
+  `navigate(path)` postavlja `location.hash`; `useRoute()` prati `hashchange`.
 - Sve `#/roditelj*` rute zahtevaju `parentSession=true` (postavlja ParentGate posle tačnog PIN-a);
   inače preusmeri na `#/`. Sesija traje dok se roditelj ne vrati na dečji deo (dugme "Nazad na igru"
   briše sesiju) ili do reload-a.
