@@ -2,7 +2,13 @@ import { render } from 'preact';
 import { App } from './app/App';
 import { bootstrap } from './app/bootstrap';
 import { ServicesContext } from './app/services';
+import {
+  browserAudioContextFactory,
+  createAudioContextProvider,
+  installAudioUnlock,
+} from './platform/audio/audioContext';
 import { browserClipPlayerDeps, createClipPlayer } from './platform/audio/clipPlayer';
+import { createSfx } from './platform/audio/sfx';
 import { BrowserClock } from './platform/clock';
 import { browserSpeechDeps, createSpeechSynth } from './platform/speech/speechSynth';
 import {
@@ -16,6 +22,9 @@ import { localSettingsStore } from './storage/settingsStore';
 // The only place where concrete adapters are created (architecture §3).
 async function start(root: HTMLElement) {
   const clock = new BrowserClock();
+  const sfx = createSfx({ audio: createAudioContextProvider(browserAudioContextFactory()), clock });
+  // iOS lets audio start only from a user gesture: resume the AudioContext on the first touch.
+  installAudioUnlock(document, sfx);
   const services = await bootstrap({
     openRepository: () => IdbRepository.open(),
     fallbackRepository: () => new MemoryRepository(),
@@ -25,6 +34,7 @@ async function start(root: HTMLElement) {
       synth: createSpeechSynth(browserSpeechDeps(clock)),
       clipPlayer: createClipPlayer(browserClipPlayerDeps()),
       recognizer: createWebSpeechRecognizer(browserRecognizerDeps(clock)),
+      sfx,
     },
   });
   render(

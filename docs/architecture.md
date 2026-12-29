@@ -457,13 +457,29 @@ Detalji adaptera (T-014):
   restart (ponavljala bi se ista greška); `other`, `no-speech` i `aborted` ne. Izuzetak iz `start()` instance →
   `onError('other')` i bez restarta. Novi `start()` posle toga pokušava ponovo. Recognizer je u `AppServices.recognizer`.
 
+Detalji adaptera (T-015):
+- **audioContext**: `createAudioContextProvider(browserAudioContextFactory())` (`AudioContext ?? webkitAudioContext`,
+  bez njih `null`). Kontekst se pravi lenjo (prvi `unlock()` ili `play()`), jednom za celu aplikaciju; konstruktor koji
+  baci izuzetak → `null` (bez ponovnog pokušaja). `unlock()` zove `resume()` (osim za `closed`), odbijanje se guta.
+  `installAudioUnlock(document, sfx)` u `main.tsx`: `pointerdown` u capture fazi zove `sfx.unlock()` samo prvi put, pa
+  se uklanja; kasniji eksplicitni `sfx.unlock()` (dodir na mapu staze) je rezerva za iOS.
+- **sfx**: `createSfx({ audio, clock })`; zvuci su tabela nota `SOUNDS` (talas, frekvencija ili rampa `freq→to`,
+  početak, trajanje, vrh 0–1, opcioni lowpass i tremolo). Graf po noti: oscilator → [lowpass] → [tremolo] → envelope →
+  master gain (`MASTER_GAIN = 0.3`, jedan po kontekstu) → `destination`; čvorovi se odspajaju na `ended`. Osnovni set:
+  `engine` sawtooth 60→180 Hz, lowpass 900 Hz, tremolo 28 Hz, 1,2 s; `engineSoft` sine 110→330 Hz, upola tiši;
+  `tink` sine 1800 Hz 0,18 s; `joy` C5-E5-G5; `fanfare` G4-C5-E5-G5; `horn-basic` dvaput "bip" terce G4+H4.
+  Nijedna rampa ni niz tonova ne ide naniže (test). `play()` resolve-uje posle `START_DELAY_S` (20 ms) + trajanja,
+  kroz `Clock` (u e2e skalirano); bez AudioContext-a, za zvuk koji nije u tabeli (trube iz T-030) ili kad Web Audio
+  baci izuzetak → resolve odmah, bez greške. Sfx je u `AppServices.sfx`.
+
 `src/platform/fakes/` (uvoz iz `platform/fakes`) sadrži: `FakeClock` (ručno pomeranje vremena `advance(ms)`;
 okida dospele callback-ove redom po vremenu dospeća, a iste po redu zakazivanja, uključujući one zakazane
 tokom `advance`; `pendingCount`), `FakeRecognizer` (`emitResult`, `emitError`, prati `started`/`startCount`;
 `new FakeRecognizer(false)` → `start()` emituje `'unsupported'`), `FakeSynth` (beleži `spoken`/`texts`,
 resolve odmah ili ručno sa `{ autoResolve: false }` + `finish()`/`finishAll()`; `cancel()` resolve-uje sve),
 `FakeClipPlayer` (beleži `played`, isto auto/ručno; `stop()` resolve-uje), `FakeSfx` (beleži imena,
-`unlockCount`), `FakeRecorder` (`{ denied: true }` → `start()` odbija sa `Error('not-allowed')`).
+`unlockCount`), `FakeAudioContext` (lažni Web Audio graf: čvorovi, veze, zakazane promene
+`AudioParam`-a, `resumeCount`; za testove `sfx`/`audioContext`), `FakeRecorder` (`{ denied: true }` → `start()` odbija sa `Error('not-allowed')`).
 
 ---
 
