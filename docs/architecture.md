@@ -82,7 +82,8 @@ Nema router biblioteke (mali hash router, ADR-0002).
 │   │   ├── App.tsx             # router -> ekran
 │   │   ├── router.ts           # hash router (parseRoute, navigate)
 │   │   ├── services.ts         # AppServices (DI kontejner) + ServicesContext
-│   │   └── state.ts            # signali: settings, progress, garage, parentSession
+│   │   ├── bootstrap.ts        # start: otvori repo (fallback Memory), seed, loadState
+│   │   └── state.ts            # signali: settings, progress, wordCounts, garage, parentSession
 │   ├── core/                   # ČISTA LOGIKA: bez DOM-a, bez window, bez Date.now() (vreme se prosleđuje)
 │   │   ├── model.ts            # svi domenski tipovi (sekcija 5)
 │   │   ├── content/defaultContent.ts   # 4 nivoa i podrazumevane reči (sekcija 5.3)
@@ -111,7 +112,8 @@ Nema router biblioteke (mali hash router, ADR-0002).
 │   │   ├── media/dataUrl.ts        # Blob <-> data URL
 │   │   └── fakes/                  # lažne implementacije portova za unit testove
 │   ├── storage/
-│   │   ├── repository.ts       # interfejs Repository (sekcija 5.4)
+│   │   ├── repository.ts       # interfejs Repository (sekcija 5.4), DEFAULT_GARAGE, zajednički helperi
+│   │   ├── repository.contract.ts # zajednički testovi za obe implementacije
 │   │   ├── idbRepository.ts    # IndexedDB implementacija
 │   │   ├── memoryRepository.ts # in-memory (testovi)
 │   │   ├── settingsStore.ts    # localStorage za Settings
@@ -143,7 +145,7 @@ konfiguracije/infrastrukture (koji nemaju modul u `src/`): oni su u `tests/infra
 Pravila zavisnosti između slojeva (proverava ih review; lint pravilo `no-restricted-imports`
 u T-001):
 - `core/` ne uvozi ništa iz `platform/`, `storage/`, `game/`, `ui/`, `app/`.
-- `platform/` i `storage/` uvoze samo `core/` (tipove).
+- `platform/` i `storage/` uvoze samo `core/` (tipove i čiste konstante/funkcije, npr. `DEFAULT_PROGRESS`, `sanitizeSettings`).
 - `game/` uvozi `core/` i `platform/ports.ts` (ne konkretne adaptere).
 - `ui/` uvozi sve, ali konkretne adaptere dobija kroz `AppServices` (context), ne direktnim importom.
 - Samo `main.tsx` instancira konkretne adaptere.
@@ -306,9 +308,17 @@ API modula: `LEVELS: readonly Level[]`, `getLevel(id): Level` (baca grešku za n
 `nextLevel(id): Level | undefined` (sledeći po `order`; posle `l4` → `undefined`), `DEFAULT_WORDS: readonly Word[]`
 (zamrznuto — pre izmene napraviti kopiju; `order` 0..n-1 po nivou).
 
-Seed (`storage/seed.ts`): pri pokretanju, ako `meta.seeded` ne postoji, upiši sve
-podrazumevane reči, `Progress` (`['l1']`, 0) i `Garage` (prazan, `horn: 'horn-basic'`).
+Seed (`storage/seed.ts`, `seedDefaults(repo)`): pri pokretanju, ako `meta.seeded` ne postoji, upiši sve
+podrazumevane reči, `Progress` (`['l1']`, 0) i `Garage` (`DEFAULT_GARAGE`: prazan, `horn: 'horn-basic'`) —
+sve zajedno sa oznakom `seeded` u **jednoj** transakciji (`repo.seedOnce`, ADR-0014).
 Obrisane podrazumevane reči se **ne** vraćaju pri sledećem pokretanju.
+
+Start aplikacije (`app/bootstrap.ts`, poziva ga `main.tsx`): `IdbRepository.open()` → `seedDefaults` →
+`loadState` (signali `settings` iz `settingsStore`, `progress` i `wordCounts` — broj reči po nivou — iz
+repo-a) → render. Ako IndexedDB ne radi (otvaranje/seed/čitanje baci grešku), koristi se
+`MemoryRepository` (igra radi, podaci se ne čuvaju) uz `console.error`. Početni ekran zaključava nivo za
+koji `isPlayable(progress, id, wordCounts[id])` nije tačno. Ko menja reči (roditeljski deo, uvoz) posle
+upisa poziva `refreshWordCounts(repo)`.
 
 ### 5.4 Repository (`src/storage/repository.ts`)
 
@@ -331,12 +341,28 @@ export interface Repository {
   addStat(wordId: string, date: string, delta: { shown?: number; recognized?: number; confirmed?: number }, successAt?: string): Promise<void>;
   listStats(): Promise<StatBucket[]>;
   clearStats(): Promise<void>;
-  // backup: zamena SVEGA u jednoj IndexedDB transakciji (sve ili ništa)
+  // backup: zamena SVEGA u jednoj IndexedDB transakciji (sve ili ništa); postavlja i meta.seeded
   exportAll(): Promise<RepositorySnapshot>;
   replaceAll(snapshot: RepositorySnapshot): Promise<void>;
+  // prvo pokretanje (ADR-0014): ako meta.seeded ne postoji, upiše data + seeded u jednoj transakciji → true
+  seedOnce(data: SeedData): Promise<boolean>;
 }
 export interface RepositorySnapshot { words: Word[]; media: MediaRecord[]; stats: StatBucket[]; progress: Progress; garage: Garage }
+export interface SeedData { words: Word[]; progress: Progress; garage: Garage }
 ```
+
+Precizno ponašanje (proverava contract):
+- Repo nikad ne deli objekte sa pozivaocem (kopije na ulazu i izlazu). `getProgress`/`getGarage` bez upisa vraćaju
+  kopiju `DEFAULT_PROGRESS` / `DEFAULT_GARAGE`.
+- `reorderWords`: id-jevi iz liste dobijaju `order` 0..k-1, reči nivoa kojih nema u listi idu iza (zadržavaju
+  relativni redosled), nepoznati id-jevi i id-jevi drugog nivoa se ignorišu — `order` ostaje gust.
+- `addStat`: nedostajući delta = 0; ako je prosleđen `successAt`, postaje `lastSuccessAt` (zadržava se noviji).
+- `replaceAll`: neuspeh bilo kog upisa (npr. zapis bez ključa) poništava celu transakciju — stari podaci ostaju.
+  Postavlja `meta.seeded`, da seed na sledećem startu ne bi pregazio uvezeni backup.
+
+`settingsStore.ts`: `SettingsStore { load(): Settings; save(s): Settings }`; `load` nikad ne baca (prazan, pokvaren
+JSON ili nedostupan localStorage → `DEFAULT_SETTINGS` kroz `sanitizeSettings`); `save` čuva sanitizovana
+podešavanja i vraća ih (greška pisanja, npr. kvota, propagira se pozivaocu).
 
 `MemoryRepository` i `IdbRepository` moraju proći **isti** paket testova
 (`repository.contract.ts`, pokreće se nad obe; IDB preko `fake-indexeddb`).
@@ -920,3 +946,4 @@ Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
 | [ADR-0011](decisions/ADR-0011-webkit-smoke-u-ci.md) | WebKit smoke u CI |
 | [ADR-0012](decisions/ADR-0012-racemachine-idle-i-tipovi-u-core.md) | `idle` faza staze; `SfxName`/`RecognizerError` u core |
 | [ADR-0013](decisions/ADR-0013-krupna-staza-i-kamera.md) | Krupna staza: razmera po orijentaciji, kamera prati auto |
+| [ADR-0014](decisions/ADR-0014-seed-u-jednoj-transakciji.md) | Seed kroz `Repository.seedOnce`; `replaceAll` postavlja `seeded`; fallback na memoriju |
