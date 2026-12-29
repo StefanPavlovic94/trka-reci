@@ -26,7 +26,6 @@ describe('App', () => {
   });
 
   it.each([
-    ['#/staza/l1', 'race'],
     ['#/garaza', 'garage'],
     ['#/roditelj', 'parentHome'],
     ['#/roditelj/nivoi/l2', 'parentLevelWords'],
@@ -37,6 +36,23 @@ describe('App', () => {
     expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe(name);
     expect(screen.getByTestId(`placeholder-${name}`)).toBeTruthy();
     expect(screen.queryByTestId('home-screen')).toBeNull();
+  });
+
+  it('renders the race screen on #/staza/l1', async () => {
+    render(<App />);
+    await goTo('#/staza/l1');
+    expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('race');
+    expect(screen.getByTestId('race-screen')).toBeTruthy();
+    expect(screen.queryByTestId('home-screen')).toBeNull();
+  });
+
+  it.each(['#/staza/l9', '#/staza/l3'])('redirects %s (invalid or locked) to #/', async (hash) => {
+    render(<App />);
+    await goTo(hash);
+    expect(window.location.hash).toBe('#/');
+    expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('home');
+    expect(screen.getByTestId('home-screen')).toBeTruthy();
+    expect(screen.queryByTestId('race-screen')).toBeNull();
   });
 
   it('follows navigation from the home screen and back', async () => {

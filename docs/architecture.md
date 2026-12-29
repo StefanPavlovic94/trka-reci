@@ -667,7 +667,12 @@ Hash router (`#/...`, ADR-0002). Rute:
   `listening` (u `waitingConfirm` farovi svetle bez pulsa); `advancing|finishing` → `driving`; ostalo `idle`.
 - **Track** layout: `viewBox` 0 0 1000 400 (`preserveAspectRatio="xMidYMid meet"` za položeno; za uspravno
   ekran koristi gornju polovinu sa istim viewBox-om), x-pozicije: start 60, zastavice 200/340/480/620/760,
-  cilj 900 (`core`-nezavisna funkcija `trackLayout()` u `ui/components/trackLayout.ts`).
+  cilj 900 (`core`-nezavisna funkcija `trackLayout()` u `ui/components/trackLayout.ts`; vraća niz od 7 x-pozicija
+  gde je indeks = pozicija auta: 0 start, 1..5 zastavice, 6 cilj — isto kao `raisedFlags` / `driveTo(flag)`).
+  `Track` je samo SVG (dekorativan, `aria-hidden`); `Car` je HTML sloj preko njega (`race-car`, `position:absolute`,
+  `left`/`width`/`bottom` u % širine/visine staze iz `trackLayout`), pa se vožnja animira CSS tranzicijom `left`.
+  Okvir staze drži odnos 5:2 (`aspect-ratio`, širina `min(100cqw, 250cqh)` u kontejneru sa `container-type: size`).
+  `Flag` ima stanje spuštena/podignuta (`data-raised`; zastavica klizi uz jarbol CSS tranzicijom).
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
 
@@ -681,7 +686,10 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `pin-pad`, `pin-key-<0-9>`, `pin-delete`, `pin-cancel` | PIN overlay |
 | `race-screen` + `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` | koren staze |
 | `car` + `data-state` | auto |
+| `track` | SVG staze |
+| `race-car` + `data-position` (0 start, 1..5, 6 cilj) | sloj sa autom na stazi |
 | `flag-<1..5>` + `data-raised` | zastavice |
+| `finish-line` | karirani cilj |
 | `bubble` | oblačić |
 | `parent-confirm` | palac |
 | `mic-banner` | poruka o mikrofonu |

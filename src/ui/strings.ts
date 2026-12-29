@@ -17,6 +17,10 @@ export const strings = {
     levelLocked: (order: number) => `Staza ${order}, zaključana`,
     parentGear: 'Roditeljski deo',
   },
+  race: {
+    /** Race screen (accessible label of the screen root). */
+    screen: (order: number) => `Staza ${order}`,
+  },
   placeholder: {
     /** Temporary screens until the real ones exist. */
     screen: 'Ekran u izradi',
