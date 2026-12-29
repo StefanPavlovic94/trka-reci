@@ -1,0 +1,27 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render } from '@testing-library/preact';
+import { ServicesContext, useServices, type AppServices } from './services';
+
+afterEach(cleanup);
+
+function Probe({ onServices }: { onServices: (s: AppServices) => void }) {
+  onServices(useServices());
+  return null;
+}
+
+describe('ServicesContext', () => {
+  it('useServices returns the provided services', () => {
+    const services: AppServices = {};
+    let received: AppServices | undefined;
+    render(
+      <ServicesContext.Provider value={services}>
+        <Probe onServices={(s) => (received = s)} />
+      </ServicesContext.Provider>,
+    );
+    expect(received).toBe(services);
+  });
+
+  it('useServices throws outside of a provider', () => {
+    expect(() => render(<Probe onServices={() => {}} />)).toThrow(/ServicesContext/);
+  });
+});
