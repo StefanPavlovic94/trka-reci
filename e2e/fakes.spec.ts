@@ -272,35 +272,34 @@ test('__TRKA_E2E__.timeScale is 0.05 before app code runs', async ({ page }) => 
 
 test('helpers drive a race screen: startLevel, waitForListening and say', async ({ page }) => {
   await installFakes(page);
-  // Stub level card + race screen outside #app (the real screens arrive in T-018). The race goes
-  // speaking → listening and only then starts a recognizer, like the race controller.
+  // The real home screen and (static, T-011) race screen are used; the race controller arrives in
+  // T-018, so this stub drives the phase of the real race screen: speaking → listening, and only
+  // then starts a recognizer, like the race controller.
   await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      const card = document.createElement('button');
-      card.dataset.testid = 'level-card-l1';
-      card.textContent = 'l1';
-      card.addEventListener('click', () => {
-        location.hash = '#/staza/l1';
-        const race = document.createElement('div');
-        race.dataset.testid = 'race-screen';
-        race.dataset.phase = 'speaking';
-        race.textContent = 'staza';
-        document.body.append(race);
+    const drive = (race: HTMLElement) => {
+      race.dataset.phase = 'speaking';
+      setTimeout(() => {
+        race.dataset.phase = 'listening';
         setTimeout(() => {
-          race.dataset.phase = 'listening';
-          setTimeout(() => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped browser global
-            const r = new (window as any).webkitSpeechRecognition();
-            r.continuous = true;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- SpeechRecognitionEvent-like
-            r.onresult = (e: any) => {
-              race.dataset.heard = e.results[e.resultIndex][0].transcript;
-            };
-            r.start();
-          }, 300);
-        }, 100);
-      });
-      document.body.append(card);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped browser global
+          const r = new (window as any).webkitSpeechRecognition();
+          r.continuous = true;
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- SpeechRecognitionEvent-like
+          r.onresult = (e: any) => {
+            race.dataset.heard = e.results[e.resultIndex][0].transcript;
+          };
+          r.start();
+        }, 300);
+      }, 100);
+    };
+    window.addEventListener('hashchange', () => {
+      if (location.hash !== '#/staza/l1') return;
+      const waitForRace = () => {
+        const race = document.querySelector<HTMLElement>('[data-testid="race-screen"]');
+        if (race) drive(race);
+        else requestAnimationFrame(waitForRace);
+      };
+      waitForRace();
     });
   });
 
