@@ -24,7 +24,7 @@ export interface Note {
   peak: number;
   /** Lowpass filter cutoff (Hz), to soften bright waves. */
   lowpass?: number;
-  /** Amplitude wobble that makes the engine "brrr": rate in Hz, depth 0–0.5. */
+  /** Volume wobble that makes the engine "brrr": rate in Hz, depth 0–0.5. */
   tremolo?: { rate: number; depth: number };
 }
 
