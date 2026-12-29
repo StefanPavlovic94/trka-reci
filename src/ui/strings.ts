@@ -26,6 +26,13 @@ export const strings = {
     finish: 'Cilj! Pehar',
     /** Big house button on the finish: back to the home screen. */
     goHome: 'Kući',
+    /** Discreet thumb button (bottom left): the parent counts the child's attempt as a success. */
+    parentConfirm: 'Potvrdi pokušaj',
+    /**
+     * Non-blocking strip for the parent when the microphone is unavailable or denied (the race goes on
+     * with the thumb only). The only text on the race screen; it is not meant for the child.
+     */
+    micBanner: 'Mikrofon nije dostupan. Dodirnite palac kad dete pokuša.',
   },
   placeholder: {
     /** Temporary screens until the real ones exist. */

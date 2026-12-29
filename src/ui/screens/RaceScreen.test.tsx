@@ -270,6 +270,105 @@ describe('RaceScreen', () => {
     expect(services.recognizer.startCount).toBe(0);
   });
 
+  it('the thumb button (bottom left, semi-transparent, ≥ 64 px) confirms the attempt: confirmed stat, not recognized', async () => {
+    const services = await seeded({ synth: new FakeSynth({ autoResolve: false }) });
+    await renderRace(services);
+    const thumb = screen.getByTestId('parent-confirm');
+    expect(thumb.tagName).toBe('BUTTON');
+    expect(thumb.getAttribute('aria-label')).toBe('Potvrdi pokušaj');
+    expect(thumb.querySelector('svg')).toBeTruthy();
+    expect(thumb.textContent).toBe('');
+    const word = lastWord(services);
+
+    // Even while the car is still speaking (rule 8).
+    expect(phase()).toBe('speaking');
+    fireEvent.click(thumb);
+    expect(phase()).toBe('advancing');
+    expect(carState()).toBe('driving');
+    await flush(); // the serial repository writes
+    const stats = await services.repo.listStats();
+    expect(stats).toHaveLength(1);
+    expect(stats[0]).toMatchObject({ wordId: word.id, shown: 1, recognized: 0, confirmed: 1 });
+  });
+
+  it('the thumb button styles: bottom left corner, opacity < 1, at least 64×64 px', () => {
+    const rule = raceCss.match(/\.race__confirm\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/position:\s*absolute/);
+    expect(rule).toMatch(/left:\s*calc\(var\(--safe-left\)/);
+    expect(rule).toMatch(/bottom:\s*calc\(var\(--safe-bottom\)/);
+    expect(rule).toMatch(/min-width:\s*var\(--touch-min\)/);
+    expect(rule).toMatch(/min-height:\s*var\(--touch-min\)/);
+    const opacity = Number(rule.match(/(?:^|;|\s)opacity:\s*([\d.]+)/)?.[1]);
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(1);
+  });
+
+  it('5 taps on the thumb finish the race without any recognized word', async () => {
+    const services = await seeded();
+    await renderRace(services);
+    for (let flag = 1; flag <= 5; flag++) {
+      fireEvent.click(screen.getByTestId('parent-confirm'));
+      advance(services, TIMING.driveMs);
+      expect(screen.getByTestId(`flag-${flag}`).getAttribute('data-raised')).toBe('true');
+      await flush();
+    }
+    advance(services, TIMING.finishMs);
+    expect(phase()).toBe('finished');
+    expect(screen.queryByTestId('parent-confirm')).toBeNull(); // nothing to confirm on the finish
+    await flush();
+    const stats = await services.repo.listStats();
+    expect(stats.reduce((n, b) => n + b.confirmed, 0)).toBe(5);
+    expect(stats.reduce((n, b) => n + b.recognized, 0)).toBe(0);
+  });
+
+  it('a denied microphone: confirmOnly, the mic banner for the parent, no modal, the race goes on with the thumb', async () => {
+    const services = await seeded();
+    await renderRace(services);
+    expect(screen.queryByTestId('mic-banner')).toBeNull();
+    toListening(services);
+    act(() => services.recognizer.emitError('not-allowed'));
+    expect(phase()).toBe('waitingConfirm');
+    expect(root().getAttribute('data-input-mode')).toBe('confirmOnly');
+    const banner = screen.getByTestId('mic-banner');
+    expect(banner.textContent).toBe('Mikrofon nije dostupan. Dodirnite palac kad dete pokuša.');
+    expect(
+      document.querySelector('dialog, [role="dialog"], [role="alertdialog"], [aria-modal]'),
+    ).toBeNull();
+
+    // Waiting does not move the car; the thumb does.
+    advance(services, TIMING.silenceMs * 5);
+    expect(phase()).toBe('waitingConfirm');
+    fireEvent.click(screen.getByTestId('parent-confirm'));
+    expect(phase()).toBe('advancing');
+    // A tap on the banner hides it.
+    fireEvent.click(screen.getByTestId('mic-banner'));
+    expect(screen.queryByTestId('mic-banner')).toBeNull();
+  });
+
+  it('without the microphone in settings there is no mic banner; waiting never moves the car, the bubble repeats the word', async () => {
+    settings.value = { ...settings.value, micEnabled: false };
+    const services = await seeded();
+    await renderRace(services);
+    expect(phase()).toBe('waitingConfirm');
+    const word = lastWord(services);
+    const spoken = services.synth.texts.length;
+    advance(services, settings.value.maxAttempts * TIMING.silenceMs * 2);
+    await flush();
+    expect(phase()).toBe('waitingConfirm');
+    expect(root().getAttribute('data-flag-index')).toBe('0');
+    expect(services.synth.texts.length).toBe(spoken);
+    expect(screen.queryByTestId('mic-banner')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('bubble'));
+    expect(services.synth.texts.at(-1)).toBe(word.text);
+    expect(services.synth.texts.length).toBe(spoken + 1);
+    await flush();
+    expect(phase()).toBe('waitingConfirm');
+    expect(root().getAttribute('data-attempt')).toBe('1');
+    expect(services.recognizer.startCount).toBe(0);
+    expect(screen.queryByTestId('mic-banner')).toBeNull();
+  });
+
   it('leaving the track disposes the race: speech, recognizer and timers stop', async () => {
     const services = await seeded();
     const view = await renderRace(services);

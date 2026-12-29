@@ -2,8 +2,10 @@
 // controller from the app services and starts the race; on exit it disposes it. It shows the race
 // state through RaceStage (camera over the track world, ADR-0013): Kiki in the state of the phase,
 // the big word bubble above him (tap → repeat the word), the drive to the next flag, raised flags and
-// a short confetti burst; at the finish the trophy and the big house button (back to #/). The thumb
-// button, gear, mic banner and the new reward come in later tasks. No text.
+// a short confetti burst; at the finish the trophy and the big house button (back to #/). The
+// discreet thumb button (bottom left) is the parent's confirmation; when the microphone is unavailable
+// a non-blocking strip tells the parent to use it (the only text, meant for the parent). The gear and
+// the new reward come in later tasks.
 import { useEffect, useState } from 'preact/hooks';
 import { HOME_HASH, navigate } from '../../app/router';
 import { useServices, type AppServices } from '../../app/services';
@@ -16,7 +18,8 @@ import { readTimeScale } from '../../platform/clock';
 import type { Repository } from '../../storage/repository';
 import { Bubble } from '../components/Bubble';
 import { Confetti } from '../components/Confetti';
-import { HomeIcon } from '../components/icons';
+import { HomeIcon, ThumbUpIcon } from '../components/icons';
+import { MicBanner } from '../components/MicBanner';
 import { RaceStage } from '../components/RaceStage';
 import { Trophy } from '../components/Trophy';
 import { strings } from '../strings';
@@ -109,6 +112,20 @@ function RacePlay({ levelId }: RaceScreenProps) {
           )
         }
       />
+      {phase !== 'finished' && (
+        <button
+          type="button"
+          class="race__confirm"
+          data-testid="parent-confirm"
+          aria-label={strings.race.parentConfirm}
+          onClick={controller.confirm}
+        >
+          <ThumbUpIcon />
+        </button>
+      )}
+      <div class="race__mic">
+        <MicBanner show={state.micNotice} />
+      </div>
       <Confetti burst={controller.confetti.value} />
       {phase === 'finished' && <RaceFinish />}
     </section>
