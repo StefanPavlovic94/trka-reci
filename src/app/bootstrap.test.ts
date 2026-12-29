@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../core/settings/settings';
 import { MemoryRepository } from '../storage/memoryRepository';
 import { SETTINGS_KEY, createSettingsStore } from '../storage/settingsStore';
+import { FakeClipPlayer, FakeClock, FakeSynth } from '../platform/fakes';
 import { bootstrap } from './bootstrap';
 import { progress, resetState, settings, wordCounts } from './state';
 
@@ -15,6 +16,12 @@ const settingsStore = createSettingsStore(() => ({
   setItem: () => {},
 }));
 
+const platform = {
+  clock: new FakeClock(),
+  synth: new FakeSynth(),
+  clipPlayer: new FakeClipPlayer(),
+};
+
 describe('bootstrap', () => {
   it('seeds a fresh repository, loads the state and returns the services', async () => {
     const repo = new MemoryRepository();
@@ -24,9 +31,13 @@ describe('bootstrap', () => {
         throw new Error('not used');
       },
       settingsStore,
+      platform,
     });
     expect(services.repo).toBe(repo);
     expect(services.settingsStore).toBe(settingsStore);
+    expect(services.clock).toBe(platform.clock);
+    expect(services.synth).toBe(platform.synth);
+    expect(services.clipPlayer).toBe(platform.clipPlayer);
     expect(await repo.listWords('l1')).toHaveLength(6);
     expect(progress.value.unlockedLevelIds).toEqual(['l1']);
     expect(wordCounts.value).toEqual({ l1: 6, l2: 6, l3: 8, l4: 5 });
@@ -39,6 +50,7 @@ describe('bootstrap', () => {
       openRepository: async () => repo,
       fallbackRepository: () => repo,
       settingsStore,
+      platform,
     };
     await bootstrap(deps);
     await repo.saveProgress({ unlockedLevelIds: ['l1', 'l3'], completedRaces: 5 });
@@ -55,8 +67,10 @@ describe('bootstrap', () => {
       openRepository: () => Promise.reject(new Error('blocked')),
       fallbackRepository: () => fallback,
       settingsStore,
+      platform,
     });
     expect(services.repo).toBe(fallback);
+    expect(services.synth).toBe(platform.synth);
     expect(await fallback.listWords('l2')).toHaveLength(6);
     expect(progress.value.unlockedLevelIds).toEqual(['l1']);
     expect(error).toHaveBeenCalled();

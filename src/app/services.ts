@@ -2,19 +2,28 @@
 // store, clock, speech, audio…) are created only in main.tsx and reach screens through this context.
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { ClipPlayer, Clock, SpeechSynth } from '../platform/ports';
 import type { Repository } from '../storage/repository';
 import type { SettingsStore } from '../storage/settingsStore';
 
 /**
- * Services available to screens. Later tasks add `clock`, `synth`, `clipPlayer` (T-013),
- * `recognizer` (T-014), `sfx` (T-015)…
+ * Services available to screens. Later tasks add `recognizer` (T-014), `sfx` (T-015)…
  */
 export interface AppServices {
   /** Words, media, statistics, progress and garage (IndexedDB). */
   repo: Repository;
   /** Settings (localStorage). */
   settingsStore: SettingsStore;
+  /** Time source; every game wait goes through it (scaled in e2e, ADR-0004). */
+  clock: Clock;
+  /** Speech synthesis (Serbian voice when available). */
+  synth: SpeechSynth;
+  /** Plays the parent's recordings. */
+  clipPlayer: ClipPlayer;
 }
+
+/** Services backed by browser APIs (as opposed to storage), passed to `bootstrap` by main.tsx. */
+export type PlatformServices = Omit<AppServices, 'repo' | 'settingsStore'>;
 
 export const ServicesContext = createContext<AppServices | null>(null);
 

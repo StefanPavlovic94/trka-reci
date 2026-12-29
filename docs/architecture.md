@@ -319,6 +319,9 @@ repo-a) → render. Ako IndexedDB ne radi (otvaranje/seed/čitanje baci grešku)
 `MemoryRepository` (igra radi, podaci se ne čuvaju) uz `console.error`. Početni ekran zaključava nivo za
 koji `isPlayable(progress, id, wordCounts[id])` nije tačno. Ko menja reči (roditeljski deo, uvoz) posle
 upisa poziva `refreshWordCounts(repo)`.
+`main.tsx` pravi i platformske servise (`BrowserClock`, `createSpeechSynth`, `createClipPlayer`) i predaje ih
+kao `BootstrapDeps.platform` (`PlatformServices = Omit<AppServices, 'repo' | 'settingsStore'>`); `bootstrap`
+ih bez izmene stavlja u `AppServices` (novi servisi — recognizer, sfx — dodaju se samo u `AppServices` i `main.tsx`).
 
 ### 5.4 Repository (`src/storage/repository.ts`)
 
@@ -429,10 +432,28 @@ Adapteri — ključna pravila:
 - **recorder**: MIME tip prvi podržan od `audio/webm;codecs=opus`, `audio/mp4`, `audio/webm`;
   automatski stop posle 10 s.
 - **BrowserClock**: `timeScale` = `window.__TRKA_E2E__?.timeScale ?? 1` (samo e2e postavlja; vidi §11.3).
+  Čita se pri svakom `setTimeout` pozivu; vrednost koja nije konačan broj > 0 → 1. `now()` se ne skalira.
 
-`src/platform/fakes/` sadrži: `FakeClock` (ručno pomeranje vremena `advance(ms)`),
-`FakeRecognizer` (`emitResult`, `emitError`, prati `started`), `FakeSynth` (beleži izgovoreno,
-resolve odmah ili ručno), `FakeClipPlayer`, `FakeSfx` (beleži imena), `FakeRecorder`.
+Detalji adaptera (T-013):
+- Adapteri su fabrike sa ubrizganim browser zavisnostima, da se testiraju bez globalnih mock-ova:
+  `createSpeechSynth({ synthesis, Utterance, clock })` (+ `browserSpeechDeps(clock)`),
+  `createClipPlayer({ createAudio, urls })` (+ `browserClipPlayerDeps()`), `new BrowserClock(win = window)`.
+- **speechSynth**: glas se bira pri svakom `speak` (Chrome učitava glasove asinhrono); oznaka jezika se
+  normalizuje (`sr_RS` → `sr-rs`); sa izabranim glasom `utterance.lang = voice.lang`. Timeout ide kroz `Clock`
+  (skaliran u e2e), broje se slova izgovorenog (razvučenog) teksta. Bez `speechSynthesis` ili kad `speak` baci
+  izuzetak → resolve odmah. `cancel()` poziva `speechSynthesis.cancel()` i sam resolve-uje sve nedovršene
+  `speak` pozive. Promise nikad ne odbija.
+- **clipPlayer**: postavlja i `defaultPlaybackRate` (učitavanje medija vraća `playbackRate` na default);
+  nova `play()` zaustavlja prethodni snimak; resolve i revoke URL-a na `ended`, `error`, odbijen `play()`
+  (autoplay) ili `stop()`. Promise nikad ne odbija.
+
+`src/platform/fakes/` (uvoz iz `platform/fakes`) sadrži: `FakeClock` (ručno pomeranje vremena `advance(ms)`;
+okida dospele callback-ove redom po vremenu dospeća, a iste po redu zakazivanja, uključujući one zakazane
+tokom `advance`; `pendingCount`), `FakeRecognizer` (`emitResult`, `emitError`, prati `started`/`startCount`;
+`new FakeRecognizer(false)` → `start()` emituje `'unsupported'`), `FakeSynth` (beleži `spoken`/`texts`,
+resolve odmah ili ručno sa `{ autoResolve: false }` + `finish()`/`finishAll()`; `cancel()` resolve-uje sve),
+`FakeClipPlayer` (beleži `played`, isto auto/ručno; `stop()` resolve-uje), `FakeSfx` (beleži imena,
+`unlockCount`), `FakeRecorder` (`{ denied: true }` → `start()` odbija sa `Error('not-allowed')`).
 
 ---
 
