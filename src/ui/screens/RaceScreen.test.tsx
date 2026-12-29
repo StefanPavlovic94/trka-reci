@@ -27,14 +27,16 @@ describe('RaceScreen', () => {
     expect(screen.getByTestId('car').getAttribute('data-state')).toBe('idle');
   });
 
-  it('puts the car at the start: centered on x=60 of the 1000-wide track', () => {
+  it('shows the race stage (camera over the track world) with the car at the start', () => {
     render(<RaceScreen levelId="l1" />);
+    const root = screen.getByTestId('race-screen');
+    const viewport = screen.getByTestId('race-viewport');
+    expect(root.contains(viewport)).toBe(true);
+    expect(viewport.contains(screen.getByTestId('race-world'))).toBe(true);
     const car = screen.getByTestId('race-car');
     expect(car.getAttribute('data-position')).toBe('0');
-    const left = parseFloat(car.style.left);
-    const width = parseFloat(car.style.width);
-    expect(left + width / 2).toBeCloseTo(6); // 60 / 1000
     expect(car.contains(screen.getByTestId('car'))).toBe(true);
+    expect(screen.queryByTestId('race-bubble')).toBeNull();
   });
 
   it('shows the car with the name and number from settings', () => {
@@ -69,9 +71,9 @@ describe('RaceScreen', () => {
     expect(raceCss).not.toMatch(/url\(/i);
   });
 
-  it('keeps the 5:2 track inside the screen width (no horizontal overflow)', () => {
+  it('covers the whole screen without overflow (the stage is positioned inside it)', () => {
     expect(raceCss).toMatch(/\.race\s*\{[^}]*overflow:\s*hidden/);
-    expect(raceCss).toMatch(/\.race__track\s*\{[^}]*aspect-ratio:\s*5\s*\/\s*2/);
-    expect(raceCss).toMatch(/\.race__track\s*\{[^}]*width:\s*min\(100cqw,\s*250cqh\)/);
+    expect(raceCss).toMatch(/\.race\s*\{[^}]*position:\s*relative/);
+    expect(raceCss).toMatch(/\.race\s*\{[^}]*height:\s*100dvh/);
   });
 });

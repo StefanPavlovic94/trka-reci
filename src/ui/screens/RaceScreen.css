@@ -1,9 +1,7 @@
-/* Race screen: the track keeps its 1000×400 proportions and fills the width. Portrait: the track
-   sits in the upper half (sky above it, grass below); landscape: it uses the whole screen. */
+/* Race screen: the race stage (camera window over the track world) covers the whole screen. */
 
 .race {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
@@ -11,44 +9,4 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-}
-
-.race__stage {
-  flex: 0 0 50%;
-  min-height: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  box-sizing: border-box;
-  padding: 0 var(--safe-right) 0 var(--safe-left);
-  /* Lets the track size itself from both the width and the height of the stage. */
-  container-type: size;
-}
-
-.race__track {
-  position: relative;
-  width: 100%;
-  /* As wide as possible while the 5:2 track still fits the stage height. */
-  width: min(100cqw, 250cqh);
-  aspect-ratio: 5 / 2;
-}
-
-.race__car {
-  position: absolute;
-  pointer-events: none;
-}
-
-.race__ground {
-  flex: 1 1 auto;
-  background: #8bc34a; /* same as the track grass */
-}
-
-@media (orientation: landscape) {
-  .race__stage {
-    flex: 1 1 auto;
-  }
-
-  .race__ground {
-    flex: 0 0 var(--safe-bottom);
-  }
 }

@@ -1,14 +1,59 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const FLAGS = [1, 2, 3, 4, 5] as const;
-const VIEWPORTS = [
-  { name: 'portrait', width: 412, height: 915 },
-  { name: 'landscape', width: 915, height: 412 },
-] as const;
+const PORTRAIT = { name: 'portrait', width: 412, height: 915 } as const;
+const LANDSCAPE = { name: 'landscape', width: 915, height: 412 } as const;
+const VIEWPORTS = [PORTRAIT, LANDSCAPE] as const;
+/** Car center on screen as a fraction of the width (CAR_SCREEN_X in src/ui/components/camera.ts). */
+const CAR_SCREEN_X = 0.35;
+
+type Box = { x: number; y: number; width: number; height: number };
 
 async function openRace(page: Page, levelId = 'l1') {
   await page.goto(`./#/staza/${levelId}`);
   await expect(page.getByTestId('race-screen')).toBeVisible();
+}
+
+async function box(locator: Locator): Promise<Box> {
+  const b = await locator.boundingBox();
+  expect(b, 'element has a bounding box').not.toBeNull();
+  return b!;
+}
+
+/** The whole box lies inside the viewport (±0.5 px). */
+function isInside(b: Box, viewport: { width: number; height: number }): boolean {
+  return (
+    b.x >= -0.5 &&
+    b.y >= -0.5 &&
+    b.x + b.width <= viewport.width + 0.5 &&
+    b.y + b.height <= viewport.height + 0.5
+  );
+}
+
+/** The box does not intersect the viewport at all. */
+function isOutside(b: Box, viewport: { width: number; height: number }): boolean {
+  return (
+    b.x >= viewport.width || b.y >= viewport.height || b.x + b.width <= 0 || b.y + b.height <= 0
+  );
+}
+
+/** The page cannot be scrolled in either direction. */
+async function expectNoPageScroll(page: Page) {
+  const scroll = await page.evaluate(() => ({
+    docW: document.documentElement.scrollWidth,
+    bodyW: document.body.scrollWidth,
+    clientW: document.documentElement.clientWidth,
+    docH: document.documentElement.scrollHeight,
+    bodyH: document.body.scrollHeight,
+    clientH: document.documentElement.clientHeight,
+  }));
+  expect(scroll.docW).toBeLessThanOrEqual(scroll.clientW);
+  expect(scroll.bodyW).toBeLessThanOrEqual(scroll.clientW);
+  expect(scroll.docH).toBeLessThanOrEqual(scroll.clientH);
+  expect(scroll.bodyH).toBeLessThanOrEqual(scroll.clientH);
+  await page.mouse.move(100, 100);
+  await page.mouse.wheel(300, 300);
+  expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
 }
 
 test.describe('race screen (static)', () => {
@@ -28,16 +73,19 @@ test.describe('race screen (static)', () => {
     await expect(car).toBeVisible();
     await expect(car).toHaveAttribute('data-state', 'idle');
 
-    // The car's center stands at x = 60 of the 1000-wide track, left of flag 1.
-    const track = (await page.getByTestId('track').boundingBox())!;
-    const carBox = (await car.boundingBox())!;
+    await expect(page.getByTestId('race-car')).toHaveAttribute('data-position', '0');
+
+    // The camera keeps the car's center at CAR_SCREEN_X of the width, flag 1 ahead of it, and the
+    // car stands on the road.
+    const viewport = page.viewportSize()!;
+    const carBox = await box(car);
     const carCenter = carBox.x + carBox.width / 2;
-    expect(Math.abs(carCenter - (track.x + track.width * 0.06))).toBeLessThan(track.width * 0.01);
-    const flag1 = (await page.getByTestId('flag-1').boundingBox())!;
+    expect(Math.abs(carCenter - CAR_SCREEN_X * viewport.width)).toBeLessThanOrEqual(1);
+    const flag1 = await box(page.getByTestId('flag-1'));
     expect(carCenter).toBeLessThan(flag1.x);
-    // The car stands on the road, inside the track.
-    expect(carBox.y).toBeGreaterThan(track.y);
-    expect(carBox.y + carBox.height).toBeLessThanOrEqual(track.y + track.height + 1);
+    const road = await box(page.getByTestId('track-road'));
+    expect(carBox.y + carBox.height).toBeGreaterThan(road.y);
+    expect(carBox.y + carBox.height).toBeLessThanOrEqual(road.y + road.height + 1);
   });
 
   test('#/staza/l9 (invalid level) redirects to #/', async ({ page }) => {
@@ -74,41 +122,94 @@ test.describe('race screen (static)', () => {
     expect(text).toMatch(/^[\s\d]*$/);
   });
 
+  test('portrait 412×915: Kiki is big and the camera shows a part of the track', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PORTRAIT);
+    await openRace(page);
+
+    const car = await box(page.getByTestId('car'));
+    expect(car.width).toBeGreaterThanOrEqual(0.4 * PORTRAIT.width);
+    expect(isInside(car, PORTRAIT), 'car inside the viewport').toBe(true);
+    expect(isInside(await box(page.getByTestId('flag-1')), PORTRAIT), 'flag-1 inside').toBe(true);
+
+    // A camera, not the whole track: something further down the track is off screen.
+    const far = await Promise.all(
+      ['flag-4', 'flag-5', 'finish-line'].map(async (id) =>
+        isOutside(await box(page.getByTestId(id)), PORTRAIT),
+      ),
+    );
+    expect(far.some(Boolean), 'flag-4, flag-5 or the finish is off screen').toBe(true);
+
+    // Grass below the road (room for the parent's thumb button, T-020).
+    const road = await box(page.getByTestId('track-road'));
+    expect(PORTRAIT.height - (road.y + road.height)).toBeGreaterThanOrEqual(0.15 * PORTRAIT.height);
+  });
+
+  test('landscape 915×412: Kiki is big and flag 1 (whole pole with the pennant) is on screen', async ({
+    page,
+  }) => {
+    await page.setViewportSize(LANDSCAPE);
+    await openRace(page);
+
+    const car = await box(page.getByTestId('car'));
+    expect(car.width).toBeGreaterThanOrEqual(0.25 * LANDSCAPE.width);
+    expect(isInside(car, LANDSCAPE), 'car inside the viewport').toBe(true);
+    expect(isInside(await box(page.getByTestId('flag-1')), LANDSCAPE), 'flag-1 inside').toBe(true);
+    expect(isInside(await box(page.getByTestId('flag-1-pennant')), LANDSCAPE)).toBe(true);
+  });
+
   for (const viewport of VIEWPORTS) {
-    test(`the track fits the screen width without horizontal scrolling (${viewport.name} ${viewport.width}×${viewport.height})`, async ({
+    test(`no page scrolling and no empty parts of the screen (${viewport.name} ${viewport.width}×${viewport.height})`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openRace(page);
 
-      const scroll = await page.evaluate(() => ({
-        doc: document.documentElement.scrollWidth,
-        body: document.body.scrollWidth,
-        client: document.documentElement.clientWidth,
-      }));
-      expect(scroll.doc).toBeLessThanOrEqual(scroll.client);
-      expect(scroll.body).toBeLessThanOrEqual(scroll.client);
-      await page.mouse.wheel(300, 0);
-      expect(await page.evaluate(() => window.scrollX)).toBe(0);
+      await expectNoPageScroll(page);
 
-      // The track keeps its 5:2 proportions, is inside the viewport and fills its width (or height
-      // when the screen is too flat).
-      const track = (await page.getByTestId('track').boundingBox())!;
-      expect(track.x).toBeGreaterThanOrEqual(0);
-      expect(track.x + track.width).toBeLessThanOrEqual(viewport.width + 0.5);
-      expect(track.y).toBeGreaterThanOrEqual(0);
-      expect(track.y + track.height).toBeLessThanOrEqual(viewport.height + 0.5);
-      expect(track.width / track.height).toBeCloseTo(2.5, 1);
-      expect(track.width).toBeGreaterThanOrEqual(viewport.width * 0.95);
-
-      // Car, all flags and the finish are on screen.
-      for (const id of ['car', 'finish-line', ...FLAGS.map((n) => `flag-${n}`)]) {
-        const box = (await page.getByTestId(id).boundingBox())!;
-        expect(box.x, `${id} left`).toBeGreaterThanOrEqual(-0.5);
-        expect(box.x + box.width, `${id} right`).toBeLessThanOrEqual(viewport.width + 0.5);
-        expect(box.y, `${id} top`).toBeGreaterThanOrEqual(-0.5);
-        expect(box.y + box.height, `${id} bottom`).toBeLessThanOrEqual(viewport.height + 0.5);
-      }
+      // The camera window covers the whole viewport …
+      const stage = await box(page.getByTestId('race-viewport'));
+      expect(stage.x).toBeLessThanOrEqual(0.5);
+      expect(stage.y).toBeLessThanOrEqual(0.5);
+      expect(stage.x + stage.width).toBeGreaterThanOrEqual(viewport.width - 0.5);
+      expect(stage.y + stage.height).toBeGreaterThanOrEqual(viewport.height - 0.5);
+      // … and the world layer covers the whole camera window.
+      const world = await box(page.getByTestId('race-world'));
+      expect(world.x).toBeLessThanOrEqual(stage.x + 0.5);
+      expect(world.y).toBeLessThanOrEqual(stage.y + 0.5);
+      expect(world.x + world.width).toBeGreaterThanOrEqual(stage.x + stage.width - 0.5);
+      expect(world.y + world.height).toBeGreaterThanOrEqual(stage.y + stage.height - 0.5);
+      // The track SVG fills the world layer.
+      const track = await box(page.getByTestId('track'));
+      expect(Math.abs(track.x - world.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(track.width - world.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(track.height - world.height)).toBeLessThanOrEqual(1);
     });
   }
+
+  test('turning the screen 412×915 → 915×412 recomputes the camera without a reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PORTRAIT);
+    await openRace(page);
+    await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
+    expect((await box(page.getByTestId('car'))).width).toBeGreaterThanOrEqual(0.4 * PORTRAIT.width);
+
+    await page.setViewportSize(LANDSCAPE);
+    await expect
+      .poll(async () => {
+        const car = await box(page.getByTestId('car'));
+        return car.width >= 0.25 * LANDSCAPE.width && isInside(car, LANDSCAPE);
+      })
+      .toBe(true);
+    const car = await box(page.getByTestId('car'));
+    expect(car.width).toBeLessThanOrEqual(0.3 * LANDSCAPE.width); // the landscape scale, not portrait
+    expect(Math.abs(car.x + car.width / 2 - CAR_SCREEN_X * LANDSCAPE.width)).toBeLessThanOrEqual(1);
+    expect(
+      await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload),
+    ).toBe(true);
+    await expect(page.getByTestId('race-car')).toHaveAttribute('data-position', '0');
+    await expectNoPageScroll(page);
+  });
 });
