@@ -23,6 +23,9 @@ export default defineConfig({
           name: 'dom',
           environment: 'happy-dom',
           include: ['src/**/*.test.tsx'],
+          // Vitest stubs CSS as empty strings; let `*.css?raw` through so component tests can
+          // inspect stylesheet rules (e.g. Car.css animations, reduced motion).
+          css: { include: [/\.css\?raw$/] },
         },
       },
     ],
