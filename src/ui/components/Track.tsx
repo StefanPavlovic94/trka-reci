@@ -25,6 +25,7 @@ import './Track.css';
 export const FLAG_COLORS = ['#FFC107', '#4CAF50', '#2196F3', '#9C27B0', '#FF9800'] as const;
 
 const SKY = '#81D4FA';
+const SKY_MID = '#9ADCF9';
 const SKY_LOW = '#B3E5FC';
 const GRASS = '#8BC34A';
 const ASPHALT = '#546E7A';
@@ -172,6 +173,7 @@ export function Track({ raisedFlags = 0 }: TrackProps) {
         height={WORLD_HEIGHT}
         fill={SKY}
       />
+      <rect x="0" y={ROAD_TOP - 600} width={WORLD_WIDTH} height="600" fill={SKY_MID} />
       <rect x="0" y={ROAD_TOP - 420} width={WORLD_WIDTH} height="420" fill={SKY_LOW} />
       <circle cx={START_X - 150} cy={ROAD_TOP - 190} r="70" fill="#FFF59D" opacity="0.45" />
       <circle cx={START_X - 150} cy={ROAD_TOP - 190} r="50" fill="#FFEB3B" />

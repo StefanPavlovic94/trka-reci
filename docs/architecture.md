@@ -761,12 +761,16 @@ Hash router (`#/...`, ADR-0002). Rute:
   postojeće likove (bez usta-rešetke tipičnih crtanih automobila, bez munje kao podrazumevane, broj 7).
 - Mapiranje faze → stanje auta: `speaking|speakingFinal` → `talking`; `gap|listening|waitingConfirm` →
   `listening` (u `waitingConfirm` farovi svetle bez pulsa); `advancing|finishing` → `driving`; ostalo `idle`.
-- **Track** layout (ADR-0013): `ui/components/trackLayout.ts` je `core`-nezavisna geometrija **sveta** staze u
-  svetskim jedinicama (početno `viewBox` 0 0 1000 400; x-pozicije: start 60, zastavice 200/340/480/620/760, cilj 900 —
-  T-044 sme da poveća razmak, proširi svet levo od starta i desno od cilja i prilagodi visine). `trackLayout()`
-  vraća niz od 7 rastućih x-pozicija gde je indeks = pozicija auta: 0 start, 1..5 zastavice, 6 cilj — isto kao
-  `raisedFlags` / `driveTo(flag)`. `Track` je samo SVG sveta (dekorativan, `aria-hidden`), crta pozadinu i izvan
-  [start, cilj] dovoljno daleko da prozor kamere uvek bude popunjen.
+- **Track** layout (ADR-0013, T-044): `ui/components/trackLayout.ts` je `core`-nezavisna geometrija **sveta** staze u
+  svetskim jedinicama; svet je `WORLD_WIDTH × WORLD_HEIGHT` = 3100 × 2300 (`viewBox` Track-a), auto `CAR_WIDTH ×
+  CAR_HEIGHT` = 240 × 150 (isto kao `viewBox` auta). x-pozicije: start `START_X` = 600, razmak `POSITION_SPACING` = 250
+  (zastavice 850…1850, cilj 2100); levo od starta 600, desno od cilja 1000 jedinica pozadine. y: put 1800–1900 sa
+  ivičnjacima, dno auta 1892, oblačić `BUBBLE_SIZE` = 180 iznad auta, jarbol `POLE_HEIGHT` = 210, baner cilja na 1600;
+  `BAND_TOP`…`BAND_BOTTOM` je vertikalni pojas (oblačić + auto + put, ≈ 1,55 × širina auta) koji kamera uvek prikazuje.
+  `trackLayout()` vraća niz od 7 rastućih x-pozicija gde je indeks = pozicija auta: 0 start, 1..5 zastavice, 6 cilj —
+  isto kao `raisedFlags` / `driveTo(flag)`; `positionX(position)` vraća jednu (zaokruženo i ograničeno na 0..6).
+  `Track` je samo SVG sveta (dekorativan, `aria-hidden`), crta nebo, oblake, brda, travu i put preko celog sveta, pa
+  prozor kamere na podržanim viewport-ima nikad ne pokazuje prazninu.
 - **Kamera** (ADR-0013, T-044): staza se **ne** skuplja da stane u širinu ekrana. `RaceStage`
   (`ui/components/RaceStage.tsx`) ima prozor `race-viewport` (ceo ekran staze, `overflow: hidden`) i u njemu sloj
   sveta `race-world` (Track + `race-car` + slot za oblačić) koji se pomera CSS `transform`-om
@@ -780,6 +784,13 @@ Hash router (`#/...`, ADR-0002). Rute:
     kamera se ne zaključava na ivice sveta, pa auto na startu ne zalazi u donji levi ugao (palac);
   - vertikalno: put u donjem delu prozora (uspravno ispod njega ostaje trava za palac), oblačić i vrh podignute
     zastavice unutar prozora. Ne prikazuju se sve zastavice odjednom.
+  Formula: `scale = min(cilj · width / CAR_WIDTH, groundY / (BAND_BOTTOM − BAND_TOP))`, gde je
+  `groundY = height · (1 − GRASS_SCREEN_FRACTION)` (uspravno 0,2 — trava za palac; položeno 0,04);
+  `x = CAR_SCREEN_X · width − scale · positionX(position)`, `y = groundY − scale · BAND_BOTTOM`; transform sveta je
+  `worldTransform()` = `translate(x px, y px) scale(scale)` uz `transform-origin: 0 0`.
+  `RaceStage` props: `{ position, raisedFlags, carState, carNumber, carName, bubble?: ComponentChildren, driveMs? }`
+  (`driveMs` podrazumevano `TIMING.driveMs`; ekran prosleđuje već skalirano trajanje, za cilj `finishMs`). Prozor je
+  `overflow: clip` (nije skrol-kontejner). Bez `ResizeObserver`-a koristi `resize` događaj prozora.
   `race-car` je HTML sloj u svetu pozicioniran `transform`-om; promena `position` pokreće istu CSS tranziciju na
   autu i na svetu (trajanje `TIMING.driveMs`, za cilj `finishMs`, skalirano `timeScale`-om), pa auto vizuelno stoji,
   a staza klizi. Veličinu prozora `RaceStage` prati `ResizeObserver`-om; promena orijentacije samo preračuna kameru.
@@ -803,6 +814,7 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `race-viewport` | prozor kamere (ceo ekran staze, `overflow: hidden`) |
 | `race-world` | sloj sveta koji kamera pomera (`transform`) |
 | `race-car` + `data-position` (0 start, 1..5, 6 cilj) | sloj sa autom na stazi |
+| `race-bubble` | slot za oblačić iznad auta (u `race-world`, samo kad ekran prosledi `bubble`) |
 | `flag-<1..5>` + `data-raised` | zastavice |
 | `finish-line` | karirani cilj |
 | `bubble` | oblačić |
