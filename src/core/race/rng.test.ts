@@ -49,6 +49,8 @@ describe('shuffle', () => {
   });
 
   it('is deterministic for the same seed', () => {
-    expect(shuffle([1, 2, 3, 4, 5], mulberry32(5))).toEqual(shuffle([1, 2, 3, 4, 5], mulberry32(5)));
+    expect(shuffle([1, 2, 3, 4, 5], mulberry32(5))).toEqual(
+      shuffle([1, 2, 3, 4, 5], mulberry32(5)),
+    );
   });
 });
