@@ -34,4 +34,14 @@ describe('playwright.config.ts', () => {
     expect(project?.use?.isMobile).toBe(true);
     expect(project?.use?.defaultBrowserType).toBe('chromium');
   });
+
+  it('grants the microphone and launches Chromium with a fake media device (T-017)', async () => {
+    const { default: config } = await loadConfig();
+    const project = config.projects?.find((p) => p.name === 'chromium');
+    const permissions = [...(config.use?.permissions ?? []), ...(project?.use?.permissions ?? [])];
+    expect(permissions).toContain('microphone');
+    const args = project?.use?.launchOptions?.args ?? [];
+    expect(args).toContain('--use-fake-ui-for-media-stream');
+    expect(args).toContain('--use-fake-device-for-media-stream');
+  });
 });

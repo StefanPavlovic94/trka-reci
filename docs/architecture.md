@@ -784,15 +784,20 @@ Init script (`page.addInitScript`) pre učitavanja aplikacije:
 - `window.__TRKA_E2E__ = { timeScale: 0.05 }`.
 - Zamenjuje `window.SpeechRecognition` i `window.webkitSpeechRecognition` klasom `FakeSpeechRecognition`
   (implementira `start/stop/abort`, `onresult/onerror/onend`, `continuous`, `interimResults`, `maxAlternatives`, `lang`).
-  Kontroler: `window.__fakeSpeech = { say(text | string[], { final = true }), error(code), listening: boolean, startCount, lang }`
-  — `say` emituje `SpeechRecognitionEvent`-oliki objekat (`results[i][j].transcript`, `isFinal`, `resultIndex`).
+  Kontroler: `window.__fakeSpeech = { say(text | string[], { final = true }), error(code), listening: boolean, startCount, lang, spoken }`
+  — `say` emituje `SpeechRecognitionEvent`-oliki objekat (`results[i][j].transcript`, `isFinal`, `resultIndex`)
+  svim startovanim instancama i vraća njihov broj (0 ako niko ne sluša); `error(code)` emituje `onerror` pa `onend`.
+  Kao u Chrome-u: `continuous` sesija gomila rezultate (interim se zamenjuje sledećim), `stop()`/`abort()` šalju
+  `onend`, ponovni `start()` startovane instance baca `InvalidStateError`.
 - Zamenjuje `window.speechSynthesis` (`Object.defineProperty`) lažnim objektom: `speak(u)` zabeleži `u.text` u
-  `__fakeSpeech.spoken`, posle 20 ms pozove `u.onend`; `getVoices()` vraća jedan `sr-RS` glas; `cancel()`.
+  `__fakeSpeech.spoken`, posle 20 ms pozove `u.onend` (red čekanja, jedan po jedan); `getVoices()` vraća jedan
+  `sr-RS` glas; `cancel()` šalje `onerror({ error: 'interrupted' })` neizgovorenim. Menja i
+  `window.SpeechSynthesisUtterance`, jer pravi `utterance.voice` odbija glas koji nije nativni.
 - Opcija `{ micDenied: true }`: `start()` emituje `onerror({ error: 'not-allowed' })`, a
   `navigator.mediaDevices.getUserMedia` odbija sa `NotAllowedError`.
 - Helperi (`e2e/support/helpers.ts`): `installFakes(page, opts)`, `enterParent(page, pin='1234')` (drži zupčanik
   3,2 s preko `mouse.down`/`waitForTimeout`/`mouse.up`, pa unese PIN), `startLevel(page, id)`,
-  `waitForListening(page)` (čeka `data-phase="listening"`), `say(page, text)`.
+  `waitForListening(page)` (čeka `data-phase="listening"` i `__fakeSpeech.listening`), `say(page, text)`.
 - Snimanje glasa u e2e: Chromium flagovi `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`
   + `permissions: ['microphone']`.
 - Service worker: `serviceWorkers: 'block'` podrazumevano; offline test (T-037) ga eksplicitno dozvoljava.
