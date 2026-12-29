@@ -126,7 +126,7 @@ Nema router biblioteke (mali hash router, ADR-0002).
 │           ├── HomeScreen.tsx, RaceScreen.tsx, GarageScreen.tsx
 │           └── parent/ ParentHome, LevelsScreen, LevelWordsScreen, WordEditor,
 │                       SettingsScreen, ProgressScreen, BackupScreen, AboutScreen
-├── tests/infra/                # testovi infrastrukture: lint granice slojeva, verify.sh, ci.yml,
+├── tests/infra/                # testovi infrastrukture: lint granice slojeva, verify.sh, ci.yml, deploy.yml,
 │                               # playwright.config, privatnost (bez analitike/spoljnih skripti/fontova)
 ├── e2e/
 │   ├── support/fakes.ts        # init script: lažni SpeechRecognition, speechSynthesis, config

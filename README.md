@@ -22,3 +22,12 @@ Sve provere odjednom: `bash scripts/verify.sh` (isto što radi CI).
 E2E koristi Chromium iz promenljive `PW_CHROMIUM_PATH` ako je postavljena (verify.sh je sam
 postavlja na `/opt/pw-browsers/chromium` kad taj fajl postoji); inače podrazumevani Playwright
 browser (`npx playwright install chromium`).
+
+## Deploy
+
+Na svaki push u `develop` (i ručno preko „Run workflow“) workflow `.github/workflows/deploy.yml`
+pravi build (`npm run build`, base `/trka-reci/`) i objavljuje `dist/` na GitHub Pages:
+https://<owner>.github.io/trka-reci/
+
+Ručni preduslov (jednom po repozitorijumu): Settings → Pages → Build and deployment → Source =
+„GitHub Actions“. Bez toga deploy job pada.
