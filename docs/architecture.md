@@ -90,6 +90,7 @@ Nema router biblioteke (mali hash router, ADR-0002).
 │   │   ├── text/levenshtein.ts
 │   │   ├── matching/matcher.ts # poređenje reči (sekcija 7)
 │   │   ├── race/wordPicker.ts  # izbor 5 reči za vožnju
+│   │   ├── race/rng.ts         # seeded rng (mulberry32), randomInt, shuffle
 │   │   ├── race/raceMachine.ts # reducer toka staze (sekcija 8)
 │   │   ├── progress/progress.ts# otključavanje staza
 │   │   ├── rewards/rewards.ts  # katalog nagrada i dodela po redu
@@ -536,7 +537,8 @@ Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, b
 ## 9. Ostala pravila igre
 
 ### 9.1 Izbor reči (`wordPicker`)
-`pickRaceWords(words, statsByWord, rng): Word[]`
+`pickRaceWords(words, totals: WordTotals, rng: Rng): Word[]` — `WordTotals = ReadonlyMap<wordId, {recognized, confirmed}>`
+(rezultat `totalsByWord`; reč bez unosa = 0 uspeha). `RACE_LENGTH = 5`.
 - `n = 0` → `[]` (staza se ne može pokrenuti; na početnom ekranu prikazuje se kao zaključana).
 - Ukupni uspesi reči = `recognized + confirmed` (ukupno, svi dani).
 - Sortiraj po uspesima rastuće; jednaki uspesi u nasumičnom redu (`rng`).
@@ -544,7 +546,10 @@ Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, b
 - `1 < n < 5`: uzmi sve, pa dopunjuj ponovo od početka sortirane liste do 5, i rasporedi tako da
   **ista reč nikad nije dvaput zaredom**.
 - `n = 1`: ista reč 5 puta (neizbežno).
-- `rng: () => number` se prosleđuje (testovi koriste seed).
+- `rng: () => number` se prosleđuje (testovi koriste seed: `mulberry32(seed)` iz `core/race/rng.ts`;
+  aplikacija `Math.random`). Isti seed → isti rezultat.
+- Raspored za `1 < n < 5`: na svakom koraku nasumično se bira među rečima različitim od prethodne za koje
+  ostatak i dalje može da se rasporedi (uvek terminira, bez ponovnog pokušaja).
 
 ### 9.2 Otključavanje (`progress`)
 - Početno otključan samo `l1`. `completeRace(progress, levelId)` → `completedRaces+1` i otključava
@@ -578,8 +583,12 @@ katalog ne potroši; posle toga pehar bez nove nagrade):
 ### 9.4 Statistika (`stats`)
 - Po zastavici: tačno jedan `shown`; uspeh → tačno jedan `recognized` **ili** `confirmed`
   (i `lastSuccessAt`); `fallback` ne beleži uspeh.
-- `aggregate(buckets, today)` → `{ today: WordStats[]; total: WordStats[] }`.
-- `totalsByWord(buckets)` → mapa za `wordPicker`.
+- `applyStat(bucket | undefined, wordId, date, kind: 'shown'|'recognized'|'confirmed', atIso): StatBucket` —
+  vraća novi bucket (ulaz se ne menja; nepostojeći bucket kreće od nula); `shown` menja samo `shown`, uspeh
+  povećava svoj brojač i postavlja `lastSuccessAt` (zadržava se noviji).
+- `aggregate(buckets, today)` → `{ today: WordStats[]; total: WordStats[] }` — `today` samo bucket-i sa
+  `date === today`, `total` zbir svih dana; po jedan unos po reči, redom prvog pojavljivanja; `lastSuccessAt` najnoviji.
+- `totalsByWord(buckets)` → `Map<wordId, WordStats>` (svi dani) za `wordPicker`.
 - Datum je lokalni dan uređaja (`localDate(ms)` u `core/stats`, vreme se prosleđuje).
 
 ### 9.5 Podešavanja (`settings`)
