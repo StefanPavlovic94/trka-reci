@@ -1,0 +1,839 @@
+# Arhitektura — Trka reči
+
+Ovo je izvor istine za sve agente (developere i reviewere). PRD je u `docs/prd/`
+(indeks: `docs/prd/index.md`), odluke u `docs/decisions/`, plan u `docs/plan.yaml`.
+Ako se ovaj dokument i kod razilaze, važi ovaj dokument dok ga neki task eksplicitno ne
+izmeni (izmena arhitekture = izmena ovog fajla u istom PR-u + ADR ako je značajna).
+
+---
+
+## 1. Kontekst i ciljevi
+
+Statička PWA igra za dete od ~3 godine: crveni trkački auto **Kiki** izgovori reč, dete je
+ponovi, auto vozi do sledeće zastavice. Nagrađuje se **pokušaj**; igra nikad ne kažnjava.
+Roditelj (iza "kapije" držanje 3 s + PIN) podešava reči, snima glas, prati napredak,
+pravi backup i uvozi `.gtb` iz aplikacije "Govorni trener".
+
+Ciljevi:
+1. Igra radi na Chrome-u za Android (primarno) i ispravno se prikazuje na Safariju za iOS.
+2. Nema servera: sve je na uređaju; hostuje se na GitHub Pages (`/trka-reci/`), radi offline
+   posle prvog učitavanja (osim prepoznavanja govora, koje koristi servis browsera).
+3. Logika igre je čist TypeScript bez DOM-a, pokrivena unit testovima; govor i audio su iza
+   interfejsa (portova) i u testovima se zamenjuju lažnim implementacijama.
+4. E2E testovi u headless Chromium-u igraju kompletnu stazu sa lažnim prepoznavanjem govora.
+
+### 1.1 Nefunkcionalni zahtevi (iz PRD-a)
+
+| Oblast | Zahtev | Kako ga ispunjavamo |
+|---|---|---|
+| Privatnost | Podaci samo na uređaju; bez servera, analitike, kolačića trećih strana; u repou nema imena deteta | IndexedDB + localStorage; CSP `<meta>`; nema zavisnosti koje šalju podatke; E2E test da nema zahteva ka drugim origin-ima (T-041); u testovima i fixture-ima koristiti samo placeholder ime `Dete Test` |
+| Offline | Radi posle prvog učitavanja | `vite-plugin-pwa` (Workbox) precache celog build-a |
+| Platforma | Chrome Android, Safari iOS | Web Speech sa `webkit` prefiksom, MediaRecorder sa izborom MIME tipa, audio "unlock" na prvi dodir, CSS `dvh` + safe-area |
+| Jezik | Ceo UI srpski latinica, `sr-RS` | Svi stringovi u `src/ui/strings.ts`; `lang="sr-Latn-RS"` na `<html>` |
+| Dete | Bez teksta u dečjem delu, dodirni elementi ≥ 64 px, bez treperenja jačeg od blagog pulsa, bez reklama | Dečji ekrani samo SVG/emoji; CSS var `--touch-min: 64px`; animacije puls ≤ 1 Hz, `prefers-reduced-motion` |
+| Bez kazne | Nema crvenog X, tužnih zvukova, oduzimanja | Ne postoji "fail" vizuelni ni zvučni asset; reducer nema "greška" ishod, samo `fallback` |
+| Performanse | Glatko na prosečnom Android telefonu | Preact (mali bundle, cilj < 150 KB gzip JS), CSS transform animacije, bez teških biblioteka; slike se smanjuju na ≤ 512 px pri uvozu |
+| Testabilnost | Logika odvojena; e2e sa lažnim govorom | `src/core/**` bez DOM-a; portovi u `src/platform/ports.ts`; lažni Web Speech API kroz Playwright `addInitScript` |
+| Originalnost | Originalan lik, bez preuzetih fajlova | Sva grafika SVG u kodu, svi zvuci Web Audio sinteza; nema slika/audio fajlova u repou osim `public/icon.svg` koji je nacrtan ručno u SVG-u |
+
+---
+
+## 2. Tech stack
+
+| Izbor | Razlog |
+|---|---|
+| **TypeScript 5 (strict)** | Preporučen u PRD-u; tipovi za model podataka i ugovore. |
+| **Vite** (`base: "/trka-reci/"`) | Preporučen u PRD-u; brz build statičke aplikacije; GitHub Pages podputanja. |
+| **Preact 10 + JSX (hooks)** | UI ima ~12 ekrana i forme; Preact je React-kompatibilan i ~4 KB. Vidi ADR-0001. |
+| **@preact/signals** | Jednostavno deljeno stanje (podešavanja, napredak, roditeljska sesija) bez Redux-a. |
+| **idb** | Tanak, dobro podržan Promise wrapper za IndexedDB. Vidi ADR-0003. |
+| **vite-plugin-pwa** (Workbox, `generateSW`) | Standardan način za manifest + service worker u Vite-u. Vidi ADR-0007. |
+| **Vitest** (+ `happy-dom` za komponente, `fake-indexeddb` za storage) | Preporučen u PRD-u. |
+| **@testing-library/preact** | Testovi komponenti gde ima smisla (forme, PIN pad). |
+| **Playwright** (`@playwright/test`, Chromium, mobilni viewport) | Preporučen u PRD-u; `addInitScript` za lažni govor. |
+| **ESLint (flat config) + typescript-eslint + eslint-plugin-react-hooks, Prettier** | Lint i format u CI. |
+| **@resvg/resvg-js** (devDependency) | Generisanje PNG ikonica iz `public/icon.svg` pri build-u (Android/iOS traže PNG). |
+| **Node 22 LTS**, npm, `package-lock.json` commitovan | Dostupno lokalno i u Actions. |
+
+Nema backend-a. Nema CSS frameworka (običan CSS sa CSS varijablama, fajl po ekranu/komponenti).
+Nema router biblioteke (mali hash router, ADR-0002).
+
+---
+
+## 3. Struktura foldera
+
+```
+.
+├── index.html                  # <html lang="sr-Latn-RS">, CSP meta, #app
+├── vite.config.ts              # base "/trka-reci/", preact, pwa, vitest config
+├── playwright.config.ts
+├── eslint.config.js, .prettierrc, tsconfig.json
+├── public/icon.svg             # ikonica (crveni auto), nacrtana u SVG-u
+├── scripts/
+│   ├── verify.sh               # sve provere lokalno (kapija za svaki task)
+│   └── gen-icons.mjs           # icon.svg -> PNG 192/512/180 (prebuild)
+├── .github/workflows/
+│   ├── ci.yml                  # PR: lint, typecheck, unit, build, e2e
+│   └── deploy.yml              # push develop: build -> GitHub Pages
+├── src/
+│   ├── main.tsx                # bootstrap: kreira adaptere i repo, renderuje <App>
+│   ├── app/
+│   │   ├── App.tsx             # router -> ekran
+│   │   ├── router.ts           # hash router (parseRoute, navigate)
+│   │   ├── services.ts         # AppServices (DI kontejner) + ServicesContext
+│   │   └── state.ts            # signali: settings, progress, garage, parentSession
+│   ├── core/                   # ČISTA LOGIKA: bez DOM-a, bez window, bez Date.now() (vreme se prosleđuje)
+│   │   ├── model.ts            # svi domenski tipovi (sekcija 5)
+│   │   ├── content/defaultContent.ts   # 4 nivoa i podrazumevane reči (sekcija 5.3)
+│   │   ├── text/normalize.ts   # normalizacija, transliteracija ćirilice, collapseRepeats
+│   │   ├── text/levenshtein.ts
+│   │   ├── matching/matcher.ts # poređenje reči (sekcija 7)
+│   │   ├── race/wordPicker.ts  # izbor 5 reči za vožnju
+│   │   ├── race/raceMachine.ts # reducer toka staze (sekcija 8)
+│   │   ├── progress/progress.ts# otključavanje staza
+│   │   ├── rewards/rewards.ts  # katalog nagrada i dodela po redu
+│   │   ├── stats/stats.ts      # beleženje i agregacija (danas/ukupno)
+│   │   ├── settings/settings.ts# podrazumevana podešavanja + validacija
+│   │   ├── backup/backupFormat.ts  # .trka.json: build/parse/validate (bez Blob-ova; data URL stringovi)
+│   │   └── gtb/gtbFormat.ts    # .gtb: parse/validate/mapiranje u reči
+│   ├── platform/               # portovi i browser adapteri
+│   │   ├── ports.ts            # interfejsi (sekcija 6)
+│   │   ├── clock.ts            # BrowserClock sa timeScale
+│   │   ├── speech/webSpeechRecognizer.ts
+│   │   ├── speech/speechSynth.ts
+│   │   ├── audio/audioContext.ts   # deljeni AudioContext + unlock na prvi gest
+│   │   ├── audio/sfx.ts            # generisani zvuci
+│   │   ├── audio/clipPlayer.ts     # puštanje snimaka (HTMLAudioElement)
+│   │   ├── audio/recorder.ts       # MediaRecorder
+│   │   ├── media/imageResize.ts    # File -> Blob ≤ 512 px
+│   │   ├── media/dataUrl.ts        # Blob <-> data URL
+│   │   └── fakes/                  # lažne implementacije portova za unit testove
+│   ├── storage/
+│   │   ├── repository.ts       # interfejs Repository (sekcija 5.4)
+│   │   ├── idbRepository.ts    # IndexedDB implementacija
+│   │   ├── memoryRepository.ts # in-memory (testovi)
+│   │   ├── settingsStore.ts    # localStorage za Settings
+│   │   └── seed.ts             # upis podrazumevanog sadržaja pri prvom pokretanju
+│   ├── game/
+│   │   └── raceController.ts   # izvršava efekte reducer-a preko portova
+│   └── ui/
+│       ├── strings.ts          # SVI tekstovi interfejsa (srpski latinica)
+│       ├── theme.css           # CSS varijable (boje, --touch-min)
+│       ├── components/         # Car, Track, Flag, Bubble, Confetti, Trophy, HoldButton,
+│       │                       # PinPad, ParentGate, MicBanner, WordImage, BackButton...
+│       └── screens/
+│           ├── HomeScreen.tsx, RaceScreen.tsx, GarageScreen.tsx
+│           └── parent/ ParentHome, LevelsScreen, LevelWordsScreen, WordEditor,
+│                       SettingsScreen, ProgressScreen, BackupScreen, AboutScreen
+├── e2e/
+│   ├── support/fakes.ts        # init script: lažni SpeechRecognition, speechSynthesis, config
+│   ├── support/helpers.ts      # enterParent(), startLevel(), sayWord(), ...
+│   ├── fixtures/primer.gtb     # primer Govornog trenera (izmišljen sadržaj)
+│   └── *.spec.ts
+└── docs/ (prd/, decisions/, architecture.md, plan.yaml)
+```
+
+Unit testovi stoje **pored koda**: `foo.ts` → `foo.test.ts` (ili `.test.tsx`).
+
+Pravila zavisnosti između slojeva (proverava ih review; lint pravilo `no-restricted-imports`
+u T-001):
+- `core/` ne uvozi ništa iz `platform/`, `storage/`, `game/`, `ui/`, `app/`.
+- `platform/` i `storage/` uvoze samo `core/` (tipove).
+- `game/` uvozi `core/` i `platform/ports.ts` (ne konkretne adaptere).
+- `ui/` uvozi sve, ali konkretne adaptere dobija kroz `AppServices` (context), ne direktnim importom.
+- Samo `main.tsx` instancira konkretne adaptere.
+
+---
+
+## 4. Komponente i odgovornosti
+
+| Komponenta | Odgovornost | Ne radi |
+|---|---|---|
+| `core/matching` | Da li prepoznati tekst "liči" na reč | Ne zna za Web Speech |
+| `core/race/raceMachine` | Ceo tok staze kao čist reducer `(state, event) → {state, effects}` | Ne pokreće timere ni zvuk; samo vraća efekte |
+| `core/race/wordPicker` | Bira 5 reči za vožnju | |
+| `core/stats`, `core/progress`, `core/rewards`, `core/settings` | Čista pravila nad podacima | Ne čitaju storage |
+| `core/backup`, `core/gtb` | Parsiranje/validacija/građenje JSON formata | Ne rade sa Blob/File (to radi UI sloj preko `platform/media`) |
+| `game/raceController` | Drži stanje staze, prosleđuje događaje reducer-u, izvršava efekte preko portova, piše statistiku/napredak kroz `Repository`, objavljuje stanje UI-ju (signal) | Ne crta |
+| `platform/*` | Adapteri prema browser API-jima | Bez poslovnih pravila |
+| `storage/*` | Trajno čuvanje | Bez poslovnih pravila |
+| `ui/screens/*` | Ekrani, rukovanje dodirom, prikaz stanja | Bez pravila igre (pitaju `core`/`controller`) |
+
+---
+
+## 5. Model podataka
+
+### 5.1 Tipovi (`src/core/model.ts`)
+
+```ts
+export type LevelId = 'l1' | 'l2' | 'l3' | 'l4';
+export type Sensitivity = 'strict' | 'medium' | 'tolerant';
+
+export interface Level {
+  id: LevelId;
+  order: number;                // 1..4
+  name: string;                 // samo za roditeljski deo
+  color: string;                // boja mape staze na početnom ekranu
+  matchMode: 'sounds' | 'words';// 'sounds' = nivo 1: uvek tolerantno + collapseRepeats
+  stretchTts: boolean;          // nivo 1 i 2: sinteza razvlači reč
+}
+
+export type WordImage =
+  | { kind: 'emoji'; emoji: string }        // podrazumevano
+  | { kind: 'media'; mediaId: string };     // fajl/kamera, Blob u IndexedDB
+
+export interface Word {
+  id: string;                   // podrazumevane: stabilni id-jevi ('l1-brrrm'); nove: crypto.randomUUID()
+  levelId: LevelId;
+  text: string;                 // npr. "auto"
+  passPhrases: string[];        // "dovoljno za prolaz"
+  order: number;                // redosled u nivou (0..n-1, gusto)
+  image: WordImage;
+  recordingId?: string;         // MediaRecord.id snimka roditeljevog glasa
+}
+
+export interface MediaRecord {
+  id: string;
+  kind: 'image' | 'audio';
+  mimeType: string;
+  blob: Blob;
+  createdAt: string;            // ISO
+}
+
+export interface Settings {
+  carName: string;              // podrazumevano "Kiki"
+  carNumber: number;            // 0..99, podrazumevano 7
+  childName: string;            // podrazumevano "" (samo za pohvalu u sintezi)
+  sensitivity: Sensitivity;     // podrazumevano 'medium'
+  maxAttempts: number;          // 1..5, podrazumevano 3
+  micEnabled: boolean;          // podrazumevano true
+  pin: string;                  // 4–6 cifara, podrazumevano "1234"
+}
+
+export interface Progress {
+  unlockedLevelIds: LevelId[];  // podrazumevano ['l1']
+  completedRaces: number;       // ukupno završenih vožnji (određuje sledeću nagradu)
+}
+
+export type RewardKind = 'stripe' | 'sticker' | 'horn';
+export interface Reward { id: string; kind: RewardKind; value: string } // value: boja / id nalepnice / id trube
+
+export interface Garage {
+  earnedRewardIds: string[];    // po redu dobijanja
+  stripe: string | null;        // reward id ili null
+  sticker: string | null;
+  horn: string;                 // 'horn-basic' (uvek dostupna) ili reward id
+}
+
+export interface StatBucket {   // jedan red po (reč, lokalni dan)
+  wordId: string;
+  date: string;                 // 'YYYY-MM-DD' lokalno vreme uređaja
+  shown: number;                // prikazivanja (1 po zastavici)
+  recognized: number;           // uspesi prepoznavanjem
+  confirmed: number;            // roditeljske potvrde
+  lastSuccessAt: string | null; // ISO
+}
+export interface WordStats { wordId: string; shown: number; recognized: number; confirmed: number; lastSuccessAt: string | null }
+```
+
+### 5.2 Gde se šta čuva
+
+| Podatak | Gde | Ključ / store |
+|---|---|---|
+| `Settings` | localStorage | `trka.settings` (JSON; nepoznata/neispravna polja → podrazumevana vrednost preko `core/settings.sanitizeSettings`) |
+| `Progress` | IndexedDB `meta` | ključ `progress` |
+| `Garage` | IndexedDB `meta` | ključ `garage` |
+| Oznaka da je seed urađen | IndexedDB `meta` | ključ `seeded` (`{ version: 1 }`) |
+| Reči | IndexedDB `words` | keyPath `id`, index `byLevel` (`levelId`) |
+| Slike i snimci | IndexedDB `media` | keyPath `id` (Blob) |
+| Statistika | IndexedDB `stats` | keyPath `[wordId, date]`, index `byWord` |
+| Roditeljska sesija | samo u memoriji (signal) | — |
+
+Ime baze: `trka-reci`, verzija šeme `1`. Nivoi (`Level`) su **fiksni** u kodu
+(`defaultContent.ts`) i ne čuvaju se u bazi; PRD ne traži dodavanje nivoa.
+
+### 5.3 Podrazumevani sadržaj (`defaultContent.ts`)
+
+Nivoi:
+
+| id | order | name | color | matchMode | stretchTts |
+|---|---|---|---|---|---|
+| l1 | 1 | Zvuci auta | `#FFC107` | sounds | true |
+| l2 | 2 | Slogovi i kratke reči | `#4CAF50` | words | true |
+| l3 | 3 | Reči sa slike | `#2196F3` | words | false |
+| l4 | 4 | Dve reči | `#9C27B0` | words | false |
+
+Reči (id = `<nivo>-<ascii tekst bez razmaka i crtica>`, npr. `l1-bibip`, `l4-autoide`, `l3-kuca`):
+
+| Nivo | Tekst | Emoji | Dovoljno za prolaz |
+|---|---|---|---|
+| l1 | brrrm | 🏎️ | brm, brum, bum, mrm, brr |
+| l1 | bi-bip | 📯 | bip, bibip, pip, bibi |
+| l1 | uuu | 🚓 | uu, hu, vu, uh |
+| l1 | aaa | 😮 | aa, ah, ha, ja |
+| l1 | iii | 🐭 | ii, hi, ih, ji |
+| l1 | tu-tu | 🚂 | tutu, tu, du du, dudu |
+| l2 | ide | 🚶 | de, ie, ite |
+| l2 | stop | 🛑 | top, sop, to, tob |
+| l2 | gas | ⛽ | ga, das, ka, kas |
+| l2 | bum | 💥 | bu, mum, pum |
+| l2 | auto | 🚗 | au, ato, aut, ao |
+| l2 | ajde | 👋 | ade, aje, ajd, ae |
+| l3 | mama | 👩 | ma, mam, ama |
+| l3 | tata | 👨 | ta, tat, ata |
+| l3 | voda | 💧 | oda, vo, voa |
+| l3 | pas | 🐶 | pa, as, ps |
+| l3 | maca | 🐱 | aca, ma, mata, maka |
+| l3 | lopta | ⚽ | opta, lota, pota, opa, lopa |
+| l3 | kuća | 🏠 | uca, kuta, tuca, ku |
+| l3 | beba | 👶 | eba, be, bea, baba |
+| l4 | auto ide | 🚗💨 | ato ide, auto de, ato de, auto |
+| l4 | mama ide | 👩🚶 | mama de, ama ide, mama |
+| l4 | crveni auto | 🔴🚗 | ceveni auto, crveni ato, veni auto, auto |
+| l4 | daj vode | 💧🤲 | daj ode, da vode, aj vode, daj voe |
+| l4 | još gas | ⛽⛽ | jos ga, jo gas, os gas, gas |
+
+Seed (`storage/seed.ts`): pri pokretanju, ako `meta.seeded` ne postoji, upiši sve
+podrazumevane reči, `Progress` (`['l1']`, 0) i `Garage` (prazan, `horn: 'horn-basic'`).
+Obrisane podrazumevane reči se **ne** vraćaju pri sledećem pokretanju.
+
+### 5.4 Repository (`src/storage/repository.ts`)
+
+```ts
+export interface Repository {
+  // reči
+  listWords(levelId: LevelId): Promise<Word[]>;          // sortirano po order
+  getWord(id: string): Promise<Word | undefined>;
+  saveWord(word: Word): Promise<void>;                   // insert ili update
+  deleteWord(id: string): Promise<void>;                 // briše i njegovu sliku/snimak iz media i njegovu statistiku
+  reorderWords(levelId: LevelId, orderedIds: string[]): Promise<void>;
+  // media
+  putMedia(rec: MediaRecord): Promise<void>;
+  getMedia(id: string): Promise<MediaRecord | undefined>;
+  deleteMedia(id: string): Promise<void>;
+  // meta
+  getProgress(): Promise<Progress>;  saveProgress(p: Progress): Promise<void>;
+  getGarage(): Promise<Garage>;      saveGarage(g: Garage): Promise<void>;
+  // statistika
+  addStat(wordId: string, date: string, delta: { shown?: number; recognized?: number; confirmed?: number }, successAt?: string): Promise<void>;
+  listStats(): Promise<StatBucket[]>;
+  clearStats(): Promise<void>;
+  // backup: zamena SVEGA u jednoj IndexedDB transakciji (sve ili ništa)
+  exportAll(): Promise<RepositorySnapshot>;
+  replaceAll(snapshot: RepositorySnapshot): Promise<void>;
+}
+export interface RepositorySnapshot { words: Word[]; media: MediaRecord[]; stats: StatBucket[]; progress: Progress; garage: Garage }
+```
+
+`MemoryRepository` i `IdbRepository` moraju proći **isti** paket testova
+(`repository.contract.ts`, pokreće se nad obe; IDB preko `fake-indexeddb`).
+
+---
+
+## 6. Portovi (`src/platform/ports.ts`)
+
+```ts
+export interface Clock {
+  now(): number;                                         // ms
+  setTimeout(fn: () => void, ms: number): number;        // ms se množi sa timeScale u BrowserClock
+  clearTimeout(id: number): void;
+}
+
+export type RecognizerError = 'not-allowed' | 'unsupported' | 'network' | 'other';
+export interface SpeechRecognizer {
+  readonly supported: boolean;
+  start(): void;                       // idempotentno; lang 'sr-RS', continuous, interimResults, maxAlternatives 5
+  stop(): void;                        // idempotentno; isključuje automatski restart
+  onResult: ((alternatives: string[], isFinal: boolean) => void) | null;
+  onError: ((e: RecognizerError) => void) | null;
+}
+
+export interface SpeakOptions { slow?: boolean; stretch?: boolean }
+export interface SpeechSynth {
+  speak(text: string, opts?: SpeakOptions): Promise<void>;   // resolve na kraju (ili na grešku/timeout)
+  cancel(): void;
+}
+
+export interface ClipPlayer {                // snimci roditeljevog glasa
+  play(blob: Blob, opts?: { slow?: boolean }): Promise<void>; // resolve na 'ended' (ili grešku)
+  stop(): void;
+}
+
+export type SfxName = 'engine' | 'engineSoft' | 'tink' | 'joy' | 'fanfare' | 'horn-basic' | 'horn-high' | 'horn-low' | 'horn-melody';
+export interface Sfx { play(name: SfxName): Promise<void>; unlock(): void }
+
+export interface Recorder {
+  readonly supported: boolean;
+  start(): Promise<void>;              // baca 'not-allowed' ako nema dozvole
+  stop(): Promise<{ blob: Blob; mimeType: string }>;
+}
+```
+
+Adapteri — ključna pravila:
+- **webSpeechRecognizer**: `window.SpeechRecognition ?? window.webkitSpeechRecognition`;
+  ako ne postoji → `supported=false`, `start()` odmah emituje `onError('unsupported')`.
+  Na `end` događaj, ako `stop()` nije pozvan, ponovo pozovi `start()` (automatski nastavak;
+  max 1 restart po 250 ms da se izbegne petlja). Mapiranje grešaka: `not-allowed`,
+  `service-not-allowed` → `not-allowed`; `network` → `network`; `no-speech`, `aborted` → ignorisati;
+  ostalo → `other`. `onResult` dobija sve alternative **poslednjeg** rezultata u `event.results`.
+- **speechSynth**: glas — prvi sa `lang` `sr-RS`, pa `sr*`, pa `hr*`/`bs*`, inače bez glasa uz
+  `utterance.lang='sr-RS'`. `rate`: 0.9 normalno, 0.6 kad je `slow`. `stretch` primenjuje
+  `core/text/normalize.stretchForTts` (npr. "brrrm" → "brrrrrm", "bum" → "buuum"). Ako `end` ne stigne
+  za `max(3000, 400 ms × broj slova)`, resolve (Android ponekad ne šalje `end`).
+- **clipPlayer**: `HTMLAudioElement` + `URL.createObjectURL`; `slow` → `playbackRate=0.75`,
+  `preservesPitch=true`; revoke URL posle kraja.
+- **sfx**: jedan deljeni `AudioContext` (`audio/audioContext.ts`), master gain 0.3; `unlock()` se
+  zove na prvi `pointerdown` u aplikaciji (`resume()`), zbog iOS-a. Zvuci su sintetizovani
+  oscilatorima (motor = sawtooth 60→180 Hz kroz lowpass, 1,2 s; `engineSoft` = sine, upola tiše;
+  `tink` = sine 1800 Hz kratko; `joy` = 3 rastuća tona; `fanfare` = kratka 4-tonska melodija;
+  trube = različite kombinacije tonova). Bez tužnih/silaznih "neuspeh" zvukova.
+- **recorder**: MIME tip prvi podržan od `audio/webm;codecs=opus`, `audio/mp4`, `audio/webm`;
+  automatski stop posle 10 s.
+- **BrowserClock**: `timeScale` = `window.__TRKA_E2E__?.timeScale ?? 1` (samo e2e postavlja; vidi §11.3).
+
+`src/platform/fakes/` sadrži: `FakeClock` (ručno pomeranje vremena `advance(ms)`),
+`FakeRecognizer` (`emitResult`, `emitError`, prati `started`), `FakeSynth` (beleži izgovoreno,
+resolve odmah ili ručno), `FakeClipPlayer`, `FakeSfx` (beleži imena), `FakeRecorder`.
+
+---
+
+## 7. Poređenje reči (`src/core/matching/matcher.ts`)
+
+### 7.1 Normalizacija (`core/text/normalize.ts`)
+`normalize(s)`:
+1. Transliteracija **ćirilice u latinicu** (Chrome `sr-RS` često vraća ćirilicu!):
+   а a, б b, в v, г g, д d, ђ dj, е e, ж z, з z, и i, ј j, к k, л l, љ lj, м m, н n, њ nj, о o,
+   п p, р r, с s, т t, ћ c, у u, ф f, х h, ц c, ч c, џ dz, ш s (i velika slova).
+2. Mala slova; `đ` → `dj`; ukloni dijakritike (NFD + uklanjanje combining znakova: č→c, ć→c, š→s, ž→z).
+3. Crtice i interpunkcija → razmak; zadrži samo `[a-z0-9 ]`; više razmaka → jedan; trim.
+
+`collapseRepeats(s)`: niz istih uzastopnih slova → jedno ("brrrrm"→"brm", "biiip"→"bip").
+`compact(s)`: ukloni razmake.
+
+### 7.2 Kandidati
+Iz **svih** alternativa (do 5): normalizovan ceo tekst, svaka reč, svaki par susednih reči
+(spojen razmakom). Duplikati se uklanjaju. Kandidat kraći od 2 slova (posle normalizacije, a
+**pre** `collapseRepeats`) se odbacuje.
+
+### 7.3 Ciljevi
+Normalizovan `word.text` + svaka normalizovana stavka iz `passPhrases` (prazne se preskaču).
+
+### 7.4 Pravila za par (kandidat `c`, cilj `t`), `L = t.length`
+Za osetljivost `s` (za `matchMode: 'sounds'` uvek `tolerant`, a `c` i `t` se pre poređenja
+propuštaju kroz `collapseRepeats`). Par se proverava u dva oblika: normalnom i `compact`
+(bez razmaka) — uspeh ako bilo koji oblik prođe.
+
+| # | Pravilo | strict | medium | tolerant |
+|---|---|---|---|---|
+| R1 | `c === t` ili `c.includes(t)` | ✓ | ✓ | ✓ |
+| R2 | `L ≥ 3` i `c[0..2] === t[0..2]` i `c.length ≥ k·L` | k=0,75 | k=0,6 | k=0,5 |
+| R3 | `lev(c,t) ≤ D` i `sim ≥ m`; `D = 1` ako `L ≤ 5`, inače `2` (strict: uvek `1`) | m=0,84 | m=0,78 | m=0,72 |
+| R4 | `sim ≥ n`, `L ≤ 4` | n=0,9 | n=0,85 | n=0,8 |
+| R4' | `sim ≥ n`, `L > 4` | n=0,86 | n=0,8 | n=0,75 |
+
+`sim = 1 − lev(c,t) / max(c.length, t.length)`.
+
+API:
+```ts
+export interface MatchInput { alternatives: string[]; word: Pick<Word,'text'|'passPhrases'>; sensitivity: Sensitivity; matchMode: Level['matchMode'] }
+export interface MatchResult { matched: boolean; candidate?: string; target?: string; rule?: 'R1'|'R2'|'R3'|'R4' }
+export function matchWord(input: MatchInput): MatchResult;
+```
+
+---
+
+## 8. Tok staze — `raceMachine` (čist reducer)
+
+```ts
+type Phase = 'speaking' | 'gap' | 'listening' | 'waitingConfirm' | 'speakingFinal'
+           | 'advancing' | 'finishing' | 'finished';
+interface RaceState {
+  levelId: LevelId; words: Word[];      // 5 reči (wordPicker)
+  flagIndex: number;                    // 0..4 = trenutna zastavica (reč)
+  attempt: number;                      // 1..maxAttempts
+  phase: Phase;
+  inputMode: 'mic' | 'confirmOnly';
+  lastOutcome: 'recognized' | 'confirmed' | 'fallback' | null;
+  raisedFlags: number;                  // 0..5
+  micNotice: boolean;                   // prikazati roditelju poruku o mikrofonu
+}
+interface RaceConfig { maxAttempts: number; sensitivity: Sensitivity; matchMode: 'sounds'|'words'; micEnabled: boolean; childName: string; carName: string }
+type RaceEvent =
+  | { type: 'START' } | { type: 'SPEECH_ENDED' } | { type: 'TIMER'; id: 'gap' | 'silence' }
+  | { type: 'RESULT'; alternatives: string[]; isFinal: boolean }
+  | { type: 'PARENT_CONFIRM' } | { type: 'BUBBLE_TAP' } | { type: 'MIC_UNAVAILABLE'; reason: RecognizerError }
+  | { type: 'ADVANCE_DONE' } | { type: 'FINISH_DONE' };
+type RaceEffect =
+  | { type: 'speakWord'; word: Word; slow: boolean }      // snimak ako postoji, inače sinteza (stretch po nivou)
+  | { type: 'speakPhrase'; text: string }                 // pohvala (sinteza)
+  | { type: 'cancelSpeech' }
+  | { type: 'startListening' } | { type: 'stopListening' }
+  | { type: 'startTimer'; id: 'gap' | 'silence'; ms: number } | { type: 'cancelTimer'; id: 'gap' | 'silence' }
+  | { type: 'sfx'; name: SfxName }
+  | { type: 'driveTo'; flag: number }                      // 1..5 = zastavica, 6 = cilj
+  | { type: 'confetti' }
+  | { type: 'recordStat'; wordId: string; kind: 'shown' | 'recognized' | 'confirmed' }
+  | { type: 'completeRace'; levelId: LevelId };
+export function initRace(levelId, words, config): RaceState;
+export function raceReducer(state, event, config): { state: RaceState; effects: RaceEffect[] };
+export const TIMING = { gapMs: 600, silenceMs: 8000, driveMs: 1500, finishMs: 2000 };
+```
+
+Pravila prelaza (sve ostale kombinacije stanja/događaja: stanje nepromenjeno, bez efekata):
+1. **START / nova zastavica**: `phase=speaking`, `attempt=1`; efekti `recordStat shown`, `speakWord(slow=false)`.
+   `inputMode = micEnabled ? 'mic' : 'confirmOnly'` (postavlja se u `initRace`).
+2. **SPEECH_ENDED** u `speaking`: ako `mic` → `phase=gap`, `startTimer gap 600`; ako `confirmOnly` →
+   `phase=waitingConfirm` (nema timera ni automatskog napredovanja).
+3. **TIMER gap** u `gap` → `phase=listening`; `startListening`, `startTimer silence 8000`.
+4. **RESULT** samo u `listening` (u svim drugim fazama se ignoriše — "auto ne čuje sam sebe"):
+   `matchWord(...)` uspeh → **uspeh(recognized)**; neuspeh i `isFinal` → **neuspeli pokušaj**;
+   neuspeh i interim → `cancelTimer silence` + `startTimer silence 8000` (dete nešto govori).
+5. **TIMER silence** u `listening` → **neuspeli pokušaj**.
+6. **Neuspeli pokušaj**: `stopListening`, `cancelTimer silence`; ako `attempt < maxAttempts` →
+   `attempt+1`, `phase=speaking`, `speakWord(slow=false)`; inače `phase=speakingFinal`, `speakWord(slow=true)`.
+7. **SPEECH_ENDED** u `speakingFinal` → `lastOutcome='fallback'`, `phase=advancing`,
+   efekti `sfx engineSoft`, `driveTo(flagIndex+1)` (bez konfeta, bez pohvale, bez statistike uspeha).
+8. **PARENT_CONFIRM** u `speaking | gap | listening | waitingConfirm | speakingFinal` → **uspeh(confirmed)**.
+9. **Uspeh(kind)**: `cancelSpeech`, `stopListening`, `cancelTimer gap`, `cancelTimer silence`,
+   `recordStat kind`, `sfx engine`, `speakPhrase(pohvala)`, `driveTo(flagIndex+1)`; `phase=advancing`,
+   `lastOutcome=kind`. Pohvala: rotira "Bravo!", "Super!", "Tako je!"; ako je `childName` unet,
+   dodaje se ime: "Bravo, <ime>!".
+10. **ADVANCE_DONE** u `advancing`: `raisedFlags+1`, efekat `sfx tink` (+ `confetti` i `sfx joy` ako je
+    `lastOutcome ≠ fallback`). Ako ima još zastavica → sledeća zastavica (pravilo 1). Ako je to bila
+    5. → `phase=finishing`, `driveTo(6)`.
+11. **FINISH_DONE** u `finishing` → `phase=finished`; efekti `sfx fanfare`, `completeRace`,
+    `speakPhrase("Bravo[, <ime>]! <carName> je stigao na cilj!")`.
+12. **BUBBLE_TAP** u `gap | listening | waitingConfirm` → `stopListening`, `cancelTimer gap/silence`,
+    `phase=speaking`, `speakWord(slow=false)` (isti `attempt`). U ostalim fazama ignoriše se.
+13. **MIC_UNAVAILABLE** (u bilo kojoj fazi pre `finished`): `inputMode='confirmOnly'`, `micNotice=true`,
+    `stopListening`, `cancelTimer silence/gap`; ako je faza `gap | listening` → `waitingConfirm`.
+
+`raceController` (`src/game/raceController.ts`):
+- Kreira stanje (`wordPicker` + `initRace`), objavljuje ga kao signal `raceState` za UI.
+- `speakWord`: ako reč ima `recordingId` i media postoji → `ClipPlayer.play(blob,{slow})`; inače
+  `SpeechSynth.speak(text, {slow, stretch: level.stretchTts})`. Kad se završi → `SPEECH_ENDED`.
+  `cancelSpeech` zaustavlja oba; obećanje otkazanog govora ne sme da pošalje `SPEECH_ENDED`
+  (token/generation counter).
+- `driveTo`: UI animira (CSS transition `TIMING.driveMs`); controller šalje `ADVANCE_DONE` /
+  `FINISH_DONE` posle `clock.setTimeout(TIMING.driveMs|finishMs)` (ne oslanja se na `transitionend`,
+  da bi bilo determinističko).
+- Recognizer `onResult` → `RESULT`; `onError('not-allowed'|'unsupported'|'network')` → `MIC_UNAVAILABLE`.
+  Ako `micEnabled=false`, recognizer se nikad ne startuje.
+- `recordStat` → `repo.addStat(wordId, localDate(clock.now()), …)`; `completeRace` → `progress.completeRace`
+  + `rewards.grantNext` + snimanje `Progress`/`Garage` (nagrada se pamti u stanju za prikaz na pehar ekranu).
+- `dispose()` (izlaz sa staze): zaustavi govor, recognizer, sve timere.
+
+---
+
+## 9. Ostala pravila igre
+
+### 9.1 Izbor reči (`wordPicker`)
+`pickRaceWords(words, statsByWord, rng): Word[]`
+- `n = 0` → `[]` (staza se ne može pokrenuti; na početnom ekranu prikazuje se kao zaključana).
+- Ukupni uspesi reči = `recognized + confirmed` (ukupno, svi dani).
+- Sortiraj po uspesima rastuće; jednaki uspesi u nasumičnom redu (`rng`).
+- `n ≥ 5`: uzmi prvih 5 (različite), pa ih nasumično promešaj.
+- `1 < n < 5`: uzmi sve, pa dopunjuj ponovo od početka sortirane liste do 5, i rasporedi tako da
+  **ista reč nikad nije dvaput zaredom**.
+- `n = 1`: ista reč 5 puta (neizbežno).
+- `rng: () => number` se prosleđuje (testovi koriste seed).
+
+### 9.2 Otključavanje (`progress`)
+- Početno otključan samo `l1`. `completeRace(progress, levelId)` → `completedRaces+1` i otključava
+  sledeći nivo po `order` (ako postoji). Roditelj može ručno otključati (i ponovo zaključati) bilo koji
+  nivo osim `l1` (`setUnlocked`).
+- Nivo sa 0 reči se prikazuje kao zaključan i ne može da se pokrene.
+
+### 9.3 Nagrade (`rewards`)
+Katalog (fiksan redosled, dodeljuje se po jedna nagrada za **svaku** završenu vožnju dok se
+katalog ne potroši; posle toga pehar bez nove nagrade):
+
+| # | id | vrsta | vrednost |
+|---|---|---|---|
+| 1 | stripe-yellow | stripe | `#FFD600` |
+| 2 | sticker-star | sticker | star |
+| 3 | horn-high | horn | horn-high |
+| 4 | stripe-white | stripe | `#FFFFFF` |
+| 5 | sticker-lightning | sticker | lightning |
+| 6 | stripe-blue | stripe | `#2979FF` |
+| 7 | sticker-flame | sticker | flame |
+| 8 | horn-low | horn | horn-low |
+| 9 | stripe-green | stripe | `#00C853` |
+| 10 | sticker-heart | sticker | heart |
+| 11 | sticker-number | sticker | number |
+| 12 | horn-melody | horn | horn-melody |
+
+`grantNext(garage, completedRaces)` → vraća novu nagradu (ili `null`) i ažuriran `Garage`
+(dodaje u `earnedRewardIds`; novu traku/nalepnicu automatski stavlja na auto). Izbor u garaži:
+`selectReward(garage, rewardId)` / `clearSlot(garage, kind)` — samo zarađene nagrade.
+
+### 9.4 Statistika (`stats`)
+- Po zastavici: tačno jedan `shown`; uspeh → tačno jedan `recognized` **ili** `confirmed`
+  (i `lastSuccessAt`); `fallback` ne beleži uspeh.
+- `aggregate(buckets, today)` → `{ today: WordStats[]; total: WordStats[] }`.
+- `totalsByWord(buckets)` → mapa za `wordPicker`.
+- Datum je lokalni dan uređaja (`localDate(ms)` u `core/stats`, vreme se prosleđuje).
+
+### 9.5 Podešavanja (`settings`)
+`DEFAULT_SETTINGS`, `sanitizeSettings(unknown): Settings` (clamp `maxAttempts` 1–5, `carNumber` 0–99,
+`pin` mora `^\d{4,6}$` inače "1234", `carName` prazan → "Kiki", trim stringova, max 20 znakova za imena).
+
+---
+
+## 10. UI, ekrani i rute
+
+Hash router (`#/...`, ADR-0002). Rute:
+
+| Ruta | Ekran | Napomena |
+|---|---|---|
+| `#/` | HomeScreen | auto u garaži (dodir na auto → garaža), 4 mape staza, zupčanik |
+| `#/staza/:levelId` | RaceScreen | nevažeći ili zaključan nivo → `#/` |
+| `#/garaza` | GarageScreen | dugme nazad (strelica, bez teksta) |
+| `#/roditelj` | ParentHome | meni roditeljskog dela |
+| `#/roditelj/nivoi` | LevelsScreen | 4 nivoa, broj reči, ručno otključavanje |
+| `#/roditelj/nivoi/:levelId` | LevelWordsScreen | lista reči, gore/dole, brisanje, "Dodaj reč" |
+| `#/roditelj/rec/:wordId` i `#/roditelj/nivoi/:levelId/nova` | WordEditor | |
+| `#/roditelj/podesavanja` | SettingsScreen | |
+| `#/roditelj/napredak` | ProgressScreen | |
+| `#/roditelj/backup` | BackupScreen | izvoz/uvoz `.trka.json` + uvoz `.gtb` |
+| `#/roditelj/o-igri` | AboutScreen | |
+
+- Sve `#/roditelj*` rute zahtevaju `parentSession=true` (postavlja ParentGate posle tačnog PIN-a);
+  inače preusmeri na `#/`. Sesija traje dok se roditelj ne vrati na dečji deo (dugme "Nazad na igru"
+  briše sesiju) ili do reload-a.
+- **ParentGate**: `HoldButton` (zupčanik, `data-testid="parent-gear"`) — `pointerdown` pokreće timer
+  3000 ms (realno vreme, ne `timeScale`), `pointerup/leave/cancel` pre isteka poništava; dodir bez
+  držanja ne radi ništa. Posle 3 s otvara `PinPad` (overlay, cifre 0–9, brisanje, "Otkaži"); tačan
+  PIN → callback (`onUnlock`); pogrešan → polje se isprazni uz blagu "shake" animaciju. Na
+  HomeScreen `onUnlock` → `#/roditelj`; na RaceScreen `onUnlock` → `controller.dispose()` i `#/`.
+- **RaceScreen** prikazuje: `Track` (nebo, brda, asfalt sa isprekidanom linijom, 5 zastavica u bojama,
+  karirani cilj), `Car` na poziciji `raisedFlags`, `Bubble` iznad auta (slika reči; dodir → `BUBBLE_TAP`),
+  dugme palca dole levo (poluprozirno, `PARENT_CONFIRM`), zupčanik gore desno, `MicBanner`
+  (neblokirajuća traka pri dnu, tekst za roditelja, nestaje posle 6 s ili dodirom), `Confetti`, na kraju
+  `Trophy` + ikonica nove nagrade + veliko dugme "kućica" za povratak (`#/`).
+- **Car** (`ui/components/Car.tsx`): SVG, props `{ state: 'idle'|'talking'|'listening'|'driving', number,
+  stripeColor?, sticker?, name }`. Zaobljena crvena karoserija (`#E53935`), veliko vetrobransko staklo
+  sa dva oka (treptanje CSS animacijom svakih ~4 s), osmeh na braniku, broj na boku, crne gume (rotiraju u
+  `driving`), farovi (pulsiraju ≤ 1 Hz u `listening`), lagano njihanje u `talking`. Ne sme da liči na
+  postojeće likove (bez usta-rešetke tipičnih crtanih automobila, bez munje kao podrazumevane, broj 7).
+- Mapiranje faze → stanje auta: `speaking|speakingFinal` → `talking`; `gap|listening|waitingConfirm` →
+  `listening` (u `waitingConfirm` farovi svetle bez pulsa); `advancing|finishing` → `driving`; ostalo `idle`.
+- **Track** layout: `viewBox` 0 0 1000 400 (`preserveAspectRatio="xMidYMid meet"` za položeno; za uspravno
+  ekran koristi gornju polovinu sa istim viewBox-om), x-pozicije: start 60, zastavice 200/340/480/620/760,
+  cilj 900 (`core`-nezavisna funkcija `trackLayout()` u `ui/components/trackLayout.ts`).
+- Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
+  min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
+
+### 10.1 `data-testid` konvencija (e2e se oslanja na ovo)
+
+| testid | element |
+|---|---|
+| `level-card-<levelId>` + `data-locked="true|false"` | mapa staze na početnom ekranu |
+| `home-car` | auto na početnom ekranu (vodi u garažu) |
+| `parent-gear` | zupčanik (početni i staza) |
+| `pin-pad`, `pin-key-<0-9>`, `pin-delete`, `pin-cancel` | PIN overlay |
+| `race-screen` + `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` | koren staze |
+| `car` + `data-state` | auto |
+| `flag-<1..5>` + `data-raised` | zastavice |
+| `bubble` | oblačić |
+| `parent-confirm` | palac |
+| `mic-banner` | poruka o mikrofonu |
+| `trophy`, `reward-new`, `go-home` | kraj staze |
+| `garage-item-<rewardId>` + `data-selected` | garaža |
+| `back` | strelica nazad |
+
+Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { name: 'Sačuvaj' })`), testid samo
+gde je potrebno (`word-row-<wordId>`, `stats-row-<wordId>`).
+
+---
+
+## 11. Zajednička pitanja
+
+### 11.1 Autentifikacija / autorizacija
+Nema naloga. Jedina "autorizacija" je roditeljska kapija (držanje 3 s + PIN) koja štiti od slučajnog
+ulaska deteta — nije bezbednosna mera. PIN se čuva u `Settings` (localStorage) kao običan string (ADR-0006).
+
+### 11.2 Greške
+- Dečji deo **nikad** ne prikazuje greške ni modale. Kvar govora/audija → igra nastavlja (sinteza ne radi →
+  `speak` resolve posle timeout-a; mikrofon ne radi → `confirmOnly` + `MicBanner`).
+- Roditeljski deo: poruke inline (`role="alert"`) na srpskom iz `strings.ts`. Uvoz backup/gtb: prvo potpuna
+  validacija, tek onda upis u jednoj transakciji; neuspeh → poruka, podaci netaknuti.
+- Neuhvaćene greške: `window.onerror`/`unhandledrejection` → `console.error` (bez slanja bilo gde).
+
+### 11.3 Logovanje i dijagnostika
+Samo `console.debug` iza `import.meta.env.DEV`. Nema telemetrije.
+E2E konfiguracija: ako postoji `window.__TRKA_E2E__ = { timeScale: number }` (postavlja ga **samo**
+Playwright init script), `BrowserClock` množi sva čekanja igre tim faktorom (npr. 0.05 → 8 s tišine = 400 ms).
+Ovo je jedini "test hook" u produkcionom kodu.
+
+### 11.4 Konfiguracija
+- `vite.config.ts`: `base: '/trka-reci/'`. Nema `.env` tajni. `import.meta.env.BASE_URL` za putanje.
+- CSP (`index.html` meta): `default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:;
+  style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http: https:; worker-src 'self'`
+  (`connect-src http: https:` samo zbog preuzimanja slika/snimaka iz `.gtb` sa http(s) adresa na zahtev roditelja).
+
+### 11.5 Privatnost
+- Nema fetch/XHR poziva osim: preuzimanja `imageUrl`/`audioUrl` pri `.gtb` uvozu (eksplicitna akcija roditelja).
+- Ime deteta se koristi samo u `speakPhrase` pohvali. U repou (kod, testovi, fixture-i, docs) nema stvarnih imena
+  dece — u testovima koristiti `"Dete Test"`.
+
+### 11.6 Platformske napomene (Safari iOS)
+- Audio i sinteza moraju se prvi put pokrenuti iz korisničkog gesta: dodir na mapu staze poziva `sfx.unlock()`
+  i "prazan" `speechSynthesis.speak` warm-up pre navigacije.
+- `100dvh` + `env(safe-area-inset-*)`; `touch-action: manipulation`; `user-select: none` u dečjem delu;
+  onemogućiti kontekst meni na dugom držanju zupčanika (`contextmenu` preventDefault, `-webkit-touch-callout: none`).
+
+---
+
+## 12. Backup i uvoz
+
+### 12.1 `.trka.json` (`core/backup/backupFormat.ts`)
+```json
+{
+  "app": "trka-reci", "format": "trka-backup", "version": 1, "exportedAt": "ISO",
+  "settings": { ...Settings },
+  "progress": { "unlockedLevelIds": ["l1"], "completedRaces": 0 },
+  "garage": { "earnedRewardIds": [], "stripe": null, "sticker": null, "horn": "horn-basic" },
+  "words": [ { "id": "...", "levelId": "l3", "text": "...", "passPhrases": [], "order": 0,
+               "image": { "kind": "emoji", "emoji": "🐶" } | { "kind": "dataUrl", "dataUrl": "data:image/jpeg;base64,..." },
+               "audioDataUrl": "data:audio/webm;base64,..." | null } ],
+  "stats": [ { ...StatBucket } ]
+}
+```
+- `buildBackup(snapshot-with-dataUrls, settings, now)` i `parseBackup(text): { ok: true, data } | { ok: false, error: string }`
+  su čisti; konverzija Blob ↔ data URL je u `platform/media/dataUrl.ts`.
+- Uvoz **zamenjuje sve** (posle potvrde "Ovo će zameniti sve postojeće podatke"): `repo.replaceAll` (jedna transakcija)
+  + `settingsStore.save`. Ime fajla izvoza: `trka-reci-YYYY-MM-DD.trka.json`.
+
+### 12.2 `.gtb` (`core/gtb/gtbFormat.ts`)
+- `parseGtb(text)` validira: `app === "govorni-trener"`, `format === "gtb-json"`, `version === 1`, `speechCards` je niz,
+  svaka kartica ima neprazan string `word`; `easyCards` opciono niz. Greška → `{ ok:false, error }` sa jasnom porukom
+  (npr. "Fajl nije iz aplikacije Govorni trener.", "Nepodržana verzija fajla.", "Fajl nije ispravan JSON.").
+- `gtbToWordDrafts(gtb, { includeEasy })` → nacrti reči sortirani po `order` (speech pa easy): `text = word`,
+  `passPhrases` (samo speech), `imageUrl?`, `audioUrl?`.
+- UI (BackupScreen): izbor fajla, izbor nivoa, checkbox "Uvezi i lake kartice"; data URL → Blob; http(s) →
+  `fetch` (neuspeh → podrazumevani emoji 🖼️ / bez snimka, i broji se u izveštaju). Reči čiji normalizovan tekst već
+  postoji u izabranom nivou se preskaču. Nove reči se dodaju na kraj nivoa. Ceo upis je jedna transakcija posle
+  pripreme svih media; ako validacija ne prođe → poruka i ništa se ne menja.
+  Izveštaj: "Uvezeno: N, preskočeno (već postoji): M, bez slike/snimka: K."
+
+---
+
+## 13. Strategija testiranja i CI
+
+### 13.1 Nivoi testova
+| Nivo | Alat | Šta | Gde |
+|---|---|---|---|
+| Unit (core) | Vitest, node env | normalize, matcher (tabela slučajeva po pravilu i osetljivosti), wordPicker (seed rng), raceMachine (svaki prelaz iz §8), progress, rewards, stats, settings, backup, gtb | `src/core/**/*.test.ts` |
+| Unit (controller) | Vitest + fakes iz `platform/fakes` | raceController sa FakeClock/FakeRecognizer/FakeSynth/MemoryRepository: cela vožnja, otkazivanje govora, statistika upisana | `src/game/*.test.ts` |
+| Storage | Vitest + `fake-indexeddb` | `repository.contract.ts` nad Memory i Idb; `replaceAll` atomično | `src/storage/*.test.ts` |
+| Komponente | Vitest + happy-dom + @testing-library/preact | PinPad, HoldButton (fake timers), forme roditeljskog dela | `src/ui/**/*.test.tsx` |
+| E2E | Playwright, Chromium, `devices['Pixel 7']`, `vite preview` build-a | scenariji iz PRD §8 + offline + privatnost | `e2e/*.spec.ts` |
+
+Pokrivenost: Vitest coverage (v8) prag **90 % linija za `src/core/**`** (CI pada ispod praga).
+
+### 13.2 E2E lažni govor (`e2e/support/fakes.ts`)
+Init script (`page.addInitScript`) pre učitavanja aplikacije:
+- `window.__TRKA_E2E__ = { timeScale: 0.05 }`.
+- Zamenjuje `window.SpeechRecognition` i `window.webkitSpeechRecognition` klasom `FakeSpeechRecognition`
+  (implementira `start/stop/abort`, `onresult/onerror/onend`, `continuous`, `interimResults`, `maxAlternatives`, `lang`).
+  Kontroler: `window.__fakeSpeech = { say(text | string[], { final = true }), error(code), listening: boolean, startCount, lang }`
+  — `say` emituje `SpeechRecognitionEvent`-oliki objekat (`results[i][j].transcript`, `isFinal`, `resultIndex`).
+- Zamenjuje `window.speechSynthesis` (`Object.defineProperty`) lažnim objektom: `speak(u)` zabeleži `u.text` u
+  `__fakeSpeech.spoken`, posle 20 ms pozove `u.onend`; `getVoices()` vraća jedan `sr-RS` glas; `cancel()`.
+- Opcija `{ micDenied: true }`: `start()` emituje `onerror({ error: 'not-allowed' })`, a
+  `navigator.mediaDevices.getUserMedia` odbija sa `NotAllowedError`.
+- Helperi (`e2e/support/helpers.ts`): `installFakes(page, opts)`, `enterParent(page, pin='1234')` (drži zupčanik
+  3,2 s preko `mouse.down`/`waitForTimeout`/`mouse.up`, pa unese PIN), `startLevel(page, id)`,
+  `waitForListening(page)` (čeka `data-phase="listening"`), `say(page, text)`.
+- Snimanje glasa u e2e: Chromium flagovi `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`
+  + `permissions: ['microphone']`.
+- Service worker: `serviceWorkers: 'block'` podrazumevano; offline test (T-037) ga eksplicitno dozvoljava.
+
+### 13.3 Playwright konfiguracija
+- `webServer`: `npm run build && npm run preview -- --port 4173 --strictPort`, `baseURL: http://localhost:4173/trka-reci/`.
+- `launchOptions.executablePath: process.env.PW_CHROMIUM_PATH || undefined`.
+- **Ne** pokretati `npx playwright install` lokalno. U GitHub Actions: `npx playwright install --with-deps chromium`.
+- `retries: process.env.CI ? 1 : 0`, `trace: 'on-first-retry'`.
+
+### 13.4 `scripts/verify.sh`
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [ -z "${PW_CHROMIUM_PATH:-}" ] && [ -e /opt/pw-browsers/chromium ]; then export PW_CHROMIUM_PATH=/opt/pw-browsers/chromium; fi
+if [ -f package-lock.json ]; then npm ci; else npm install; fi
+npm run lint        # eslint + prettier --check
+npm run typecheck   # tsc --noEmit
+npm run test        # vitest run --coverage
+npm run build       # gen-icons (prebuild) + vite build
+npm run e2e         # playwright test
+```
+Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
+
+### 13.5 CI (GitHub Actions)
+- `ci.yml`: `on: pull_request` (+ `push` na `develop`); Node 22 sa npm cache; `npm ci`, lint, typecheck,
+  test, build, `npx playwright install --with-deps chromium`, e2e; upload Playwright report kao artefakt kad padne.
+- `deploy.yml`: `on: push: branches [develop]` (+ `workflow_dispatch`); `permissions: contents: read, pages: write,
+  id-token: write`; `concurrency: pages`; job `build`: `npm ci`, `npm run build`, `actions/upload-pages-artifact`
+  (`path: dist`); job `deploy`: `actions/deploy-pages`, `environment: github-pages`.
+  Preduslov (ručno, jednom): Settings → Pages → Source = "GitHub Actions".
+
+---
+
+## 14. Konvencije
+
+- **Jezik**: identifikatori, imena fajlova i komentari u kodu na engleskom; svi tekstovi interfejsa na srpskom
+  (latinica, ekavica) isključivo u `src/ui/strings.ts`; dokumentacija na srpskom.
+- **Imenovanje**: `camelCase` funkcije/promenljive, `PascalCase` tipovi i komponente (`Car.tsx`), fajlovi modula
+  `camelCase.ts`; testovi `*.test.ts(x)`, e2e `*.spec.ts`.
+- **Stil**: Prettier (2 razmaka, single quotes, `printWidth: 100`, trailing commas), ESLint bez upozorenja
+  (`--max-warnings 0`), TS `strict`, bez `any` (osim u e2e fakes uz komentar).
+- **Funkcije u `core/`** su čiste: vreme (`now`), slučajnost (`rng`) i id-jevi se prosleđuju.
+- **Commit poruke**: Conventional Commits, opis na srpskom: `feat(race): dodaj stanje slušanja`,
+  `fix(matcher): ...`, `test(e2e): ...`, `chore(ci): ...`, `docs: ...`. U poruci referenciraj task (`T-012`).
+- **Grane / PR**: jedna grana po tasku (`task/T-012-kratko-ime`), PR u `develop`, jedan task = jedan PR,
+  CI mora biti zelen.
+- **Dodavanje novog modula**: (1) čista logika u `src/core/<oblast>/` sa testovima; (2) ako treba browser API —
+  port u `platform/ports.ts`, adapter u `platform/`, fake u `platform/fakes/`; (3) servis se dodaje u `AppServices`
+  i instancira u `main.tsx`; (4) UI u `src/ui/`; (5) tekstovi u `strings.ts`; (6) ažuriraj ovaj dokument ako se
+  menja ugovor.
+- **Grafika i zvuk**: samo SVG/CSS/canvas u kodu i Web Audio sinteza; zabranjeno dodavanje slika, fontova ili
+  audio fajlova (izuzetak: `public/icon.svg` i iz njega generisani PNG-ovi u `dist/`).
+
+---
+
+## 15. Rizici i otvorena pitanja (sa odlukama)
+
+| Rizik / pitanje | Odluka |
+|---|---|
+| Chrome `sr-RS` vraća ćirilicu | Normalizacija transliteriše ćirilicu (§7.1). |
+| Prepoznavanje ne razume dečji izgovor | Liste za prolaz + roditeljska potvrda kao glavni put; igra uvek ide dalje posle N pokušaja. |
+| Nema `sr-RS` glasa za sintezu na uređaju | Fallback `sr*` → `hr*`/`bs*` → podrazumevani glas uz `lang='sr-RS'`; preporuka roditelju (O igri) da snimi svoj glas. |
+| `speechSynthesis` ne šalje `end` na nekim Androidima | Timeout resolve (§6). |
+| Prepoznavanje ne radi offline (`network` greška) | `MIC_UNAVAILABLE` → samo roditeljska potvrda + poruka roditelju. |
+| Safari iOS: autoplay/gest ograničenja, drugačiji MediaRecorder MIME | Unlock na prvi dodir; izbor MIME tipa; CI WebKit smoke projekat (T-042). |
+| Auto "čuje sam sebe" | Recognizer se pokreće tek posle govora + 600 ms; rezultati van `listening` se ignorišu. |
+| Nivo 1: "uuu"/"aaa" se posle collapse svode na 1 slovo | Provera dužine ≥ 2 je pre `collapseRepeats`; liste za prolaz imaju 2-slovne varijante. |
+| GitHub Pages izvor mora biti "GitHub Actions" | Ručni korak vlasnika repoa, opisan u README (T-043). |
+| Da li nagrada za svaku vožnju ili samo prvi put po stazi | Za svaku završenu vožnju, redom, dok se katalog ne potroši (ADR-0005). |
+| Izlaz sa staze posle PIN-a | Ide na početni ekran (ne u roditeljski deo) (ADR-0006). |
+| Veličina backupa sa snimcima | Slike se smanjuju na ≤ 512 px JPEG; snimci max 10 s. |
+
+---
+
+## 16. Odluke (ADR)
+
+| ADR | Tema |
+|---|---|
+| [ADR-0001](decisions/ADR-0001-ui-preact-typescript-vite.md) | Preact + TypeScript + Vite |
+| [ADR-0002](decisions/ADR-0002-hash-router.md) | Hash router |
+| [ADR-0003](decisions/ADR-0003-skladistenje-indexeddb-localstorage.md) | IndexedDB (idb) + localStorage |
+| [ADR-0004](decisions/ADR-0004-e2e-lazni-govor-i-timescale.md) | E2E lažni Web Speech + `timeScale` |
+| [ADR-0005](decisions/ADR-0005-nagrade-za-svaku-voznju.md) | Nagrada za svaku vožnju |
+| [ADR-0006](decisions/ADR-0006-roditeljska-kapija-pin-i-izlaz.md) | Roditeljska kapija, PIN, izlaz sa staze |
+| [ADR-0007](decisions/ADR-0007-pwa-vite-plugin-pwa-ikonice.md) | PWA i ikonice |
+| [ADR-0008](decisions/ADR-0008-tok-staze-kao-cist-reducer.md) | Tok staze kao čist reducer |
+| [ADR-0009](decisions/ADR-0009-poredjenje-reci-cirilica-i-oblici.md) | Detalji poređenja reči |
+| [ADR-0010](decisions/ADR-0010-statistika-i-pohvala.md) | Statistika i pohvala |
+| [ADR-0011](decisions/ADR-0011-webkit-smoke-u-ci.md) | WebKit smoke u CI |
