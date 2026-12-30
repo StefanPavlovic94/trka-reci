@@ -6,6 +6,7 @@ import type {
   ClipPlayer,
   Clock,
   ImageResizer,
+  Recorder,
   Sfx,
   SpeechRecognizer,
   SpeechSynth,
@@ -33,6 +34,8 @@ export interface AppServices {
   sfx: Sfx;
   /** Shrinks a word's picture from a file or the camera to a ≤ 512 px JPEG (canvas). */
   imageResizer: ImageResizer;
+  /** Records the parent's voice for a word (MediaRecorder, at most 10 s). */
+  recorder: Recorder;
 }
 
 /** Services backed by browser APIs (as opposed to storage), passed to `bootstrap` by main.tsx. */

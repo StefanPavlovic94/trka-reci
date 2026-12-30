@@ -7,6 +7,7 @@ import {
   FakeClock,
   FakeImageResizer,
   FakeRecognizer,
+  FakeRecorder,
   FakeSfx,
   FakeSynth,
 } from '../platform/fakes';
@@ -30,6 +31,7 @@ const platform = {
   recognizer: new FakeRecognizer(),
   sfx: new FakeSfx(),
   imageResizer: new FakeImageResizer(),
+  recorder: new FakeRecorder(),
 };
 
 describe('bootstrap', () => {
@@ -51,6 +53,7 @@ describe('bootstrap', () => {
     expect(services.recognizer).toBe(platform.recognizer);
     expect(services.sfx).toBe(platform.sfx);
     expect(services.imageResizer).toBe(platform.imageResizer);
+    expect(services.recorder).toBe(platform.recorder);
     expect(await repo.listWords('l1')).toHaveLength(6);
     expect(progress.value.unlockedLevelIds).toEqual(['l1']);
     expect(wordCounts.value).toEqual({ l1: 6, l2: 6, l3: 8, l4: 5 });

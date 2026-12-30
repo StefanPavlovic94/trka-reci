@@ -5,6 +5,7 @@ import {
   FakeClock,
   FakeImageResizer,
   FakeRecognizer,
+  FakeRecorder,
   FakeSfx,
   FakeSynth,
 } from '../platform/fakes';
@@ -30,6 +31,7 @@ describe('ServicesContext', () => {
       recognizer: new FakeRecognizer(),
       sfx: new FakeSfx(),
       imageResizer: new FakeImageResizer(),
+      recorder: new FakeRecorder(),
     };
     let received: AppServices | undefined;
     render(

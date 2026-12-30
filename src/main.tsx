@@ -8,6 +8,7 @@ import {
   installAudioUnlock,
 } from './platform/audio/audioContext';
 import { browserClipPlayerDeps, createClipPlayer } from './platform/audio/clipPlayer';
+import { browserRecorderDeps, createRecorder } from './platform/audio/recorder';
 import { createSfx } from './platform/audio/sfx';
 import { BrowserClock } from './platform/clock';
 import { createImageResizer } from './platform/media/imageResize';
@@ -37,6 +38,7 @@ async function start(root: HTMLElement) {
       recognizer: createWebSpeechRecognizer(browserRecognizerDeps(clock)),
       sfx,
       imageResizer: createImageResizer(),
+      recorder: createRecorder(browserRecorderDeps()),
     },
   });
   render(
