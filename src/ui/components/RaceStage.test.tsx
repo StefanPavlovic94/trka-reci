@@ -125,6 +125,15 @@ describe('RaceStage', () => {
     expect(screen.getByTestId('flag-3').getAttribute('data-raised')).toBe('false');
   });
 
+  it('the car wears the given stripe and sticker; none by default', () => {
+    const { rerender } = render(<RaceStage {...base} />);
+    expect(screen.queryByTestId('car-stripe')).toBeNull();
+    expect(screen.getByTestId('car').hasAttribute('data-sticker')).toBe(false);
+    rerender(<RaceStage {...base} carStripeColor="#2979FF" carSticker="star" />);
+    expect(screen.getByTestId('car-stripe').getAttribute('fill')).toBe('#2979FF');
+    expect(screen.getByTestId('car').getAttribute('data-sticker')).toBe('star');
+  });
+
   it('passes carSteadyLights to the car (steady headlights while listening)', () => {
     render(<RaceStage {...base} carState="listening" carSteadyLights />);
     for (const light of screen.getAllByTestId('car-headlight')) {

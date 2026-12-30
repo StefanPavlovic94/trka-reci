@@ -14,7 +14,7 @@ import { garage, progress, settings } from '../../app/state';
 import { getLevel } from '../../core/content/defaultContent';
 import type { LevelId, Reward } from '../../core/model';
 import { isUnlocked } from '../../core/progress/progress';
-import { hornSound } from '../../core/rewards/rewards';
+import { carLook, hornSound } from '../../core/rewards/rewards';
 import { createRaceController, type RaceController } from '../../game/raceController';
 import { readTimeScale } from '../../platform/clock';
 import { Bubble } from '../components/Bubble';
@@ -82,6 +82,8 @@ function RacePlay({ levelId }: RaceScreenProps) {
   }, [controller]);
 
   const { carName, carNumber } = settings.value;
+  // Kiki wears the stripe and sticker selected in the garage (architecture §9.3).
+  const look = carLook(garage.value);
   const state = controller.raceState.value;
   const { phase } = state;
   const word = showsBubble(phase) ? state.words[state.flagIndex] : undefined;
@@ -104,6 +106,8 @@ function RacePlay({ levelId }: RaceScreenProps) {
         carSteadyLights={hasSteadyLights(phase)}
         carNumber={carNumber}
         carName={carName}
+        carStripeColor={look.stripeColor}
+        carSticker={look.sticker}
         driveMs={driveDurationMs(phase, readTimeScale(window))}
         bubble={
           word && (

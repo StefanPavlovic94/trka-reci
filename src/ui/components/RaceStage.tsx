@@ -32,6 +32,9 @@ export interface RaceStageProps {
   carSteadyLights?: boolean;
   carNumber: number;
   carName: string;
+  /** Stripe color and sticker id the car wears (selected in the garage, `carLook`). */
+  carStripeColor?: string | null;
+  carSticker?: string | null;
   /** Content of the bubble slot above the car (e.g. `<Bubble>`); no slot when absent. */
   bubble?: ComponentChildren;
   /** Duration of the drive transition in ms (already scaled by timeScale). Default TIMING.driveMs. */
@@ -92,6 +95,8 @@ export function RaceStage({
   carSteadyLights,
   carNumber,
   carName,
+  carStripeColor,
+  carSticker,
   bubble,
   driveMs = TIMING.driveMs,
 }: RaceStageProps) {
@@ -127,7 +132,14 @@ export function RaceStage({
             transform: `translate(${carX - CAR_WIDTH / 2}px, ${CAR_TOP_Y}px)`,
           }}
         >
-          <Car state={carState} steadyLights={carSteadyLights} number={carNumber} name={carName} />
+          <Car
+            state={carState}
+            steadyLights={carSteadyLights}
+            number={carNumber}
+            name={carName}
+            stripeColor={carStripeColor}
+            sticker={carSticker}
+          />
         </div>
         {bubble != null && bubble !== false && (
           <div
