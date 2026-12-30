@@ -347,6 +347,8 @@ export interface Repository {
   // backup: zamena SVEGA u jednoj IndexedDB transakciji (sve ili ništa); postavlja i meta.seeded
   exportAll(): Promise<RepositorySnapshot>;
   replaceAll(snapshot: RepositorySnapshot): Promise<void>;
+  // .gtb uvoz (ADR-0017): upis (insert ili update) prosleđenih media i reči u jednoj transakciji (sve ili ništa)
+  importWords(words: Word[], media: MediaRecord[]): Promise<void>;
   // prvo pokretanje (ADR-0014): ako meta.seeded ne postoji, upiše data + seeded u jednoj transakciji → true
   seedOnce(data: SeedData): Promise<boolean>;
 }
@@ -362,6 +364,8 @@ Precizno ponašanje (proverava contract):
 - `addStat`: nedostajući delta = 0; ako je prosleđen `successAt`, postaje `lastSuccessAt` (zadržava se noviji).
 - `replaceAll`: neuspeh bilo kog upisa (npr. zapis bez ključa) poništava celu transakciju — stari podaci ostaju.
   Postavlja `meta.seeded`, da seed na sledećem startu ne bi pregazio uvezeni backup.
+- `importWords`: upisuje samo prosleđene zapise (ostale reči, media, statistika i meta ostaju); zapis bez ispravnog
+  ključa obara celu transakciju — ništa nije upisano. Prazne liste su dozvoljene.
 
 `settingsStore.ts`: `SettingsStore { load(): Settings; save(s): Settings }`; `load` nikad ne baca (prazan, pokvaren
 JSON ili nedostupan localStorage → `DEFAULT_SETTINGS` kroz `sanitizeSettings`); `save` čuva sanitizovana
@@ -899,6 +903,10 @@ Hash router (`#/...`, ADR-0002). Rute:
   "Otkaži" / "Zameni") → `applyBackup` → `loadState` (signali `settings`, `progress`, `garage`, `wordCounts`).
   "Otkaži"/Escape ne menja ništa. Dok traje izvoz/uvoz dugmad su onemogućena (`backup-busy`). Pomoćne funkcije su u
   `ui/screens/parent/backupTransfer.ts` (vidi §12.1).
+  Ispod nje sekcija "Uvoz iz Govornog trenera" (`GtbImportSection.tsx`, `data-testid="parent-gtb"`, T-036, vidi §12.2):
+  `<label>` "Izaberi .gtb fajl" sa skrivenim `<input type="file">` (`gtb-file` prikazuje izabrani fajl), `<select>`
+  "Nivo" (svi nivoi, podrazumevano `l3`), checkbox "Uvezi i lake kartice", dugme "Uvezi" (onemogućeno bez fajla i dok
+  traje uvoz — `gtb-busy`). Svaka sekcija ima svoj `role="status"` i `role="alert"`.
 - **WordImage** (`ui/components/WordImage.tsx`, T-025): `{ image: WordImage, blob?, emojiClass?, photoClass?, testId? }`.
   Emoji → `<span aria-hidden>`; `media` → čita `MediaRecord` iz `AppServices.repo` i prikazuje `<img alt="">` preko
   object URL-a; `blob` (nesačuvana slika editora) ima prednost nad sačuvanom. URL se oslobađa (`revokeObjectURL`) pri
@@ -1071,7 +1079,7 @@ gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `pare
 `word-row-<wordId>` + `has-recording`, `confirm-delete`, `word-editor` + `data-mode`, `pass-phrase-chip`,
 `word-picture` + `data-image-kind`, `word-picture-image`, `word-image` (slika u redu liste), `recording-state` +
 `data-recording`, `recording-now`, `recording-playing`, `parent-settings`, `parent-progress` + `data-period`,
-`stats-level-<levelId>`, `stats-row-<wordId>` (ćelije `data-col`), `confirm-clear-stats`, `parent-backup`, `confirm-import`, `backup-busy`).
+`stats-level-<levelId>`, `stats-row-<wordId>` (ćelije `data-col`), `confirm-clear-stats`, `parent-backup`, `confirm-import`, `backup-busy`, `parent-gtb`, `gtb-file`, `gtb-busy`).
 
 ---
 
@@ -1173,10 +1181,20 @@ Ovo je jedini "test hook" u produkcionom kodu.
   `order` nove reči bira UI. Izlaz ne deli objekte sa ulazom. Pokrivenost `src/core/gtb` ≥ 90 % (prag u `vite.config.ts`).
 - `e2e/fixtures/primer.gtb`: izmišljen primer — 3 speech kartice (`sunce`, `riba`, `kapa`: SVG data URL slike, `riba`
   ima data URL snimak (WAV), `kapa` ima http URL slike) i 2 easy (`krava`, `ovca`); reči ne postoje u podrazumevanom l3.
+- UI most (`ui/screens/parent/gtbImport.ts`, T-036): `importGtb(repo, text, { levelId, includeEasy, now, fetchFn?, newId? })`
+  → `{ ok: true, report: { imported, skipped, missing } } | { ok: false, error }` (neispravan fajl — ništa se ne
+  upisuje; neuspeo upis baca). Delovi: `planGtbImport(drafts, existing)` (preskakanje po `normalize(text)`, i
+  duplikati unutar fajla — prvi se uvozi), `loadMediaBlob(url, kind)` (data URL → `dataUrlToBlob`; http(s) → `fetch`
+  sa `credentials: 'omit'` i timeout-om 15 s; prihvata se samo `ok` odgovor, neprazan Blob i tip prazan /
+  `application/octet-stream` / `image/*` za sliku, `audio/*`/`video/*` za snimak; inače `null`) i
+  `prepareGtbImport(drafts, { levelId, startOrder, now })` (nove reči sa id-jem `crypto.randomUUID()`, `order` od
+  kraja nivoa — `nextOrder`; slika koja nedostaje ili nije učitana → `MISSING_IMAGE_EMOJI` 🖼️). `missing` broji reči
+  čija je slika ili snimak **naveden u fajlu**, a nije mogao da se učita (kartica bez slike/snimka se ne broji).
+  Posle upisa UI zove `refreshWordCounts(repo)`.
 - UI (BackupScreen): izbor fajla, izbor nivoa, checkbox "Uvezi i lake kartice"; data URL → Blob; http(s) →
   `fetch` (neuspeh → podrazumevani emoji 🖼️ / bez snimka, i broji se u izveštaju). Reči čiji normalizovan tekst već
   postoji u izabranom nivou se preskaču. Nove reči se dodaju na kraj nivoa. Ceo upis je jedna transakcija posle
-  pripreme svih media; ako validacija ne prođe → poruka i ništa se ne menja.
+  pripreme svih media (`repo.importWords`, ADR-0017); ako validacija ne prođe → poruka i ništa se ne menja.
   Izveštaj: "Uvezeno: N, preskočeno (već postoji): M, bez slike/snimka: K."
 
 ---
@@ -1311,3 +1329,4 @@ Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
 | [ADR-0014](decisions/ADR-0014-seed-u-jednoj-transakciji.md) | Seed kroz `Repository.seedOnce`; `replaceAll` postavlja `seeded`; fallback na memoriju |
 | [ADR-0015](decisions/ADR-0015-kraj-roditeljske-sesije.md) | Roditeljska sesija se završava i pri izlasku na dečju rutu |
 | [ADR-0016](decisions/ADR-0016-recorder-auto-stop.md) | Recorder: `onAutoStop` u portu, limit 10 s u realnom vremenu, snimak se čuva na Sačuvaj |
+| [ADR-0017](decisions/ADR-0017-gtb-uvoz-importwords.md) | `.gtb` uvoz: `Repository.importWords` (jedna transakcija), brojanje "bez slike/snimka" |

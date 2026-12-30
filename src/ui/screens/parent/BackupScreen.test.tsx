@@ -124,6 +124,10 @@ afterEach(() => {
 
 const renderScreen = () => render(withServices(<BackupScreen />, services));
 const fileInput = () => screen.getByLabelText('Uvezi') as HTMLInputElement;
+/** The "Backup" section (the screen also has the "Uvoz iz Govornog trenera" section). */
+const backupSection = () =>
+  screen.getByRole('heading', { level: 2, name: 'Backup' }).closest('section') as HTMLElement;
+const backupStatus = () => within(backupSection()).getByRole('status');
 const alerts = () => screen.queryAllByRole('alert').map((a) => a.textContent);
 const dialog = () => screen.queryByTestId('confirm-import');
 const storedSettings = () => JSON.parse(data.get(SETTINGS_KEY)!) as Settings;
@@ -143,7 +147,10 @@ describe('BackupScreen', () => {
   it('shows the Backup section with Izvezi and a .json/.trka.json file input', () => {
     renderScreen();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Backup i uvoz');
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Backup');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Backup',
+      'Uvoz iz Govornog trenera',
+    ]);
     expect(screen.getByRole('button', { name: 'Izvezi' })).toBeTruthy();
     expect(fileInput().type).toBe('file');
     expect(fileInput().accept).toBe('.json,.trka.json');
@@ -174,7 +181,7 @@ describe('BackupScreen', () => {
         href: 'blob:test/1',
         download: 'trka-reci-2026-01-15.trka.json',
       });
-      expect(screen.getByRole('status').textContent).toBe(
+      expect(backupStatus().textContent).toBe(
         'Backup je sačuvan kao „trka-reci-2026-01-15.trka.json“.',
       );
 
@@ -221,9 +228,7 @@ describe('BackupScreen', () => {
       await act(async () => {
         fireEvent.click(within(confirm).getByRole('button', { name: 'Zameni' }));
       });
-      await waitFor(() =>
-        expect(screen.getByRole('status').textContent).toBe('Backup je uvezen (1 reč).'),
-      );
+      await waitFor(() => expect(backupStatus().textContent).toBe('Backup je uvezen (1 reč).'));
       expect(dialog()).toBeNull();
       expect(await wordIds()).toEqual(['w-other']);
       expect(await services.repo.listStats()).toEqual(backup.stats);
@@ -247,7 +252,7 @@ describe('BackupScreen', () => {
       await act(async () => {
         fireEvent.click(within(dialog()!).getByRole('button', { name: 'Zameni' }));
       });
-      await waitFor(() => expect(screen.getByRole('status').textContent).toContain('uvezen'));
+      await waitFor(() => expect(backupStatus().textContent).toContain('uvezen'));
       const word = (await services.repo.getWord('w-kuca'))!;
       expect(word.image.kind).toBe('media');
       const photo = await services.repo.getMedia((word.image as { mediaId: string }).mediaId);
@@ -268,9 +273,7 @@ describe('BackupScreen', () => {
         fireEvent.click(within(confirm).getByRole('button', { name: 'Otkaži' }));
       });
       expect(dialog()).toBeNull();
-      expect(screen.getByRole('status').textContent).toBe(
-        'Uvoz je otkazan. Podaci nisu promenjeni.',
-      );
+      expect(backupStatus().textContent).toBe('Uvoz je otkazan. Podaci nisu promenjeni.');
       expect(await services.repo.exportAll()).toEqual(before);
       expect(storedSettings()).toEqual(MY_SETTINGS);
       expect(settings.value).toEqual(MY_SETTINGS);

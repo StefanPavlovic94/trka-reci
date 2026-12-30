@@ -211,6 +211,15 @@ export class IdbRepository implements Repository {
     });
   }
 
+  importWords(words: Word[], media: MediaRecord[]): Promise<void> {
+    return writeTx(this.db, ['words', 'media'], async (tx) => {
+      const requests = new Requests();
+      for (const m of media) requests.add(tx.objectStore('media').put(m));
+      for (const w of words) requests.add(tx.objectStore('words').put(w));
+      await requests.all();
+    });
+  }
+
   seedOnce(data: SeedData): Promise<boolean> {
     return writeTx(this.db, ['words', 'meta'], async (tx) => {
       const meta = tx.objectStore('meta');

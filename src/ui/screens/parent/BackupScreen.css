@@ -49,3 +49,42 @@
 .parent-backup__status {
   margin: 0;
 }
+
+/* Section "Uvoz iz Govornog trenera" (GtbImportSection). */
+.parent-gtb__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.parent-gtb__label {
+  font-weight: 600;
+}
+
+.parent-gtb__select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--touch-min-parent);
+  padding: 8px 12px;
+  border: 1px solid #90a4ae;
+  border-radius: 10px;
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.125rem;
+}
+
+.parent-gtb__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min-parent);
+  cursor: pointer;
+}
+
+.parent-gtb__check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-focus);
+}
