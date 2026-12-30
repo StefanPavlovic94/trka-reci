@@ -443,6 +443,56 @@ describe('RaceScreen', () => {
     );
   });
 
+  describe('uses the settings on entry (T-027)', () => {
+    /** l3 with the single word "lopta" (no pass phrases): "lepta" is a near miss. */
+    async function loptaRace(sensitivity: 'strict' | 'tolerant') {
+      progress.value = { unlockedLevelIds: ['l1', 'l2', 'l3'], completedRaces: 2 };
+      settings.value = { ...settings.value, sensitivity };
+      window.history.replaceState(null, '', '#/staza/l3');
+      const services = createTestServices();
+      await services.repo.saveWord({
+        id: 'l3-test',
+        levelId: 'l3',
+        text: 'lopta',
+        passPhrases: [],
+        order: 0,
+        image: { kind: 'emoji', emoji: '⚽' },
+      });
+      await renderRace(services, 'l3');
+      toListening(services);
+      act(() => services.recognizer.emitResult('lepta'));
+      return services;
+    }
+
+    it('strict sensitivity rejects a near miss', async () => {
+      await loptaRace('strict');
+      expect(root().getAttribute('data-attempt')).toBe('2');
+      expect(phase()).not.toBe('advancing');
+    });
+
+    it('tolerant sensitivity accepts the same near miss', async () => {
+      await loptaRace('tolerant');
+      expect(phase()).toBe('advancing');
+      expect(root().getAttribute('data-attempt')).toBe('1');
+    });
+
+    it('maxAttempts=1: the car moves on after the first failed attempt', async () => {
+      settings.value = { ...settings.value, maxAttempts: 1 };
+      const services = await seeded();
+      await renderRace(services);
+      toListening(services);
+      advance(services, TIMING.silenceMs);
+      expect(phase()).toBe('speakingFinal');
+      expect(root().getAttribute('data-attempt')).toBe('1');
+    });
+
+    it('micEnabled=false: confirmOnly from the start', async () => {
+      settings.value = { ...settings.value, micEnabled: false };
+      await renderRace(await seeded());
+      expect(root().getAttribute('data-input-mode')).toBe('confirmOnly');
+    });
+  });
+
   it('the parent gear (top right): hold 3 s + PIN stops the race and goes to #/ without a history entry', async () => {
     const services = await seeded();
     await renderRace(services);
