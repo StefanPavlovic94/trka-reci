@@ -740,14 +740,29 @@ Hash router (`#/...`, ADR-0002). Rute:
   zamenjuje hash u `#/` bez novog unosa u istoriji (`navigate('#/', { replace: true })`).
   Zaključan (ali postojeći) nivo ruter ne proverava — to radi ekran (RaceScreen).
   `navigate(path)` postavlja `location.hash`; `useRoute()` prati `hashchange`.
-- Sve `#/roditelj*` rute zahtevaju `parentSession=true` (postavlja ParentGate posle tačnog PIN-a);
-  inače preusmeri na `#/`. Sesija traje dok se roditelj ne vrati na dečji deo (dugme "Nazad na igru"
-  briše sesiju) ili do reload-a.
+- Sve `#/roditelj*` rute zahtevaju `parentSession=true` (signal u `app/state.ts`; postavlja ga HomeScreen
+  posle tačnog PIN-a u ParentGate-u); inače preusmeri na `#/`. Guard je u `App`: `isParentRoute(route)`
+  (`app/router.ts`) bez sesije → renderuje se početni ekran i hash se zamenjuje u `#/` (`replace`).
+  Sesija traje dok se roditelj ne vrati na dečji deo ili do reload-a: dugme "Nazad na igru" je briše, a
+  `App` je briše i pri svakom prelasku na ne-roditeljsku rutu (npr. gest nazad iz `#/roditelj` na `#/`),
+  pa ni "napred" u istoriji ne vraća u roditeljski deo bez držanja i PIN-a (ADR-0015).
+- **ParentHome** (`ui/screens/parent/ParentHome.tsx`, `data-testid="parent-home"`): naslov "Roditeljski deo",
+  `nav` "Meni roditelja" sa linkovima (`<a href>`) Nivoi i reči (`#/roditelj/nivoi`), Podešavanja, Napredak,
+  Backup i uvoz (`#/roditelj/backup`), O igri, i dugme "Nazad na igru" (briše sesiju, `#/`). Dok ekrani
+  roditeljskog dela ne postoje, njihove rute prikazuju privremeni placeholder čija strelica nazad vodi na
+  `#/roditelj` (`PARENT_HOME_HASH`).
 - **ParentGate**: `HoldButton` (zupčanik, `data-testid="parent-gear"`) — `pointerdown` pokreće timer
   3000 ms (realno vreme, ne `timeScale`), `pointerup/leave/cancel` pre isteka poništava; dodir bez
   držanja ne radi ništa. Posle 3 s otvara `PinPad` (overlay, cifre 0–9, brisanje, "Otkaži"); tačan
   PIN → callback (`onUnlock`); pogrešan → polje se isprazni uz blagu "shake" animaciju. Na
   HomeScreen `onUnlock` → `#/roditelj`; na RaceScreen `onUnlock` → `controller.dispose()` i `#/`.
+  Komponente: `HoldButton { onHold, label, holdMs = HOLD_MS (3000), testId?, class? }` (okida jednom po
+  držanju, samo primarno dugme; `contextmenu` preventDefault; CSS `touch-action: none`,
+  `-webkit-touch-callout: none`); `PinPad { pin, onSuccess, onCancel }` (`role="dialog"`, unos se proverava
+  čim ima dužinu PIN-a; tačke unosa `pin-entry` sa `data-length` i `data-wrong`; bez teksta greške i bez
+  `role="alert"` jer overlay stoji nad dečjim ekranom); `ParentGate { onUnlock, class? }` (PIN iz signala
+  `settings`). Na stazi je zupčanik `race__gear` gore desno (`z-index` iznad sloja cilja), a izlaz ide na
+  `#/` sa `replace` (gest nazad ne pokreće ponovo vožnju).
 - **RaceScreen** prikazuje: `RaceStage` (kamera, vidi niže) sa `Track` (nebo, brda, asfalt sa isprekidanom
   linijom, 5 zastavica u bojama, karirani cilj), `Car` na poziciji `raisedFlags` i velikim `Bubble` iznad auta
   (slika reči; dodir → `BUBBLE_TAP`),
@@ -976,7 +991,8 @@ Init script (`page.addInitScript`) pre učitavanja aplikacije:
 - Opcija `{ micDenied: true }`: `start()` emituje `onerror({ error: 'not-allowed' })`, a
   `navigator.mediaDevices.getUserMedia` odbija sa `NotAllowedError`.
 - Helperi (`e2e/support/helpers.ts`): `installFakes(page, opts)`, `enterParent(page, pin='1234')` (drži zupčanik
-  3,2 s preko `mouse.down`/`waitForTimeout`/`mouse.up`, pa unese PIN), `startLevel(page, id)`,
+  3,2 s preko `mouse.down`/`waitForTimeout`/`mouse.up`, pa unese PIN; delovi su i zasebni helperi
+  `holdParentGear(page, ms)` i `typePin(page, digits)`), `startLevel(page, id)`,
   `waitForListening(page)` (čeka `data-phase="listening"` i `__fakeSpeech.listening`), `say(page, text)`.
 - Snimanje glasa u e2e: Chromium flagovi `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`
   + `permissions: ['microphone']`.
@@ -1073,3 +1089,4 @@ Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
 | [ADR-0012](decisions/ADR-0012-racemachine-idle-i-tipovi-u-core.md) | `idle` faza staze; `SfxName`/`RecognizerError` u core |
 | [ADR-0013](decisions/ADR-0013-krupna-staza-i-kamera.md) | Krupna staza: razmera po orijentaciji, kamera prati auto |
 | [ADR-0014](decisions/ADR-0014-seed-u-jednoj-transakciji.md) | Seed kroz `Repository.seedOnce`; `replaceAll` postavlja `seeded`; fallback na memoriju |
+| [ADR-0015](decisions/ADR-0015-kraj-roditeljske-sesije.md) | Roditeljska sesija se završava i pri izlasku na dečju rutu |

@@ -8,7 +8,7 @@ import {
 
 /**
  * E2E helpers (architecture §13.2). Call `installFakes` before the first `page.goto` so the fakes
- * exist before any app code runs. `enterParent` is added with the parent gate (T-022).
+ * exist before any app code runs.
  */
 
 /** Installs the fake Web Speech API and `__TRKA_E2E__` for every document loaded in `page`. */
@@ -22,6 +22,35 @@ export async function startLevel(page: Page, levelId: string): Promise<void> {
   await page.getByTestId(`level-card-${levelId}`).click();
   await expect(page).toHaveURL(new RegExp(`#/staza/${levelId}$`));
   await expect(page.getByTestId('race-screen')).toBeVisible();
+}
+
+/**
+ * Presses the parent gear (`parent-gear`, home or race screen) with the mouse for `ms` of real time
+ * and releases it. The gate opens the PIN pad after 3 s (architecture §10).
+ */
+export async function holdParentGear(page: Page, ms: number): Promise<void> {
+  const gear = page.getByTestId('parent-gear');
+  await expect(gear).toBeVisible();
+  const box = (await gear.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  await page.mouse.up();
+}
+
+/** Taps the PIN pad keys for `digits` (the pad must be open). */
+export async function typePin(page: Page, digits: string): Promise<void> {
+  for (const digit of digits) await page.getByTestId(`pin-key-${digit}`).click();
+}
+
+/**
+ * Passes the parent gate: holds the gear 3.2 s, waits for the PIN pad and enters `pin`. On the home
+ * screen the right PIN opens `#/roditelj`; on the race screen it stops the race and goes to `#/`.
+ */
+export async function enterParent(page: Page, pin = '1234'): Promise<void> {
+  await holdParentGear(page, 3200);
+  await expect(page.getByTestId('pin-pad')).toBeVisible();
+  await typePin(page, pin);
 }
 
 /**
