@@ -319,7 +319,7 @@ repo-a) → render. Ako IndexedDB ne radi (otvaranje/seed/čitanje baci grešku)
 `MemoryRepository` (igra radi, podaci se ne čuvaju) uz `console.error`. Početni ekran zaključava nivo za
 koji `isPlayable(progress, id, wordCounts[id])` nije tačno. Ko menja reči (roditeljski deo, uvoz) posle
 upisa poziva `refreshWordCounts(repo)`.
-`main.tsx` pravi i platformske servise (`BrowserClock`, `createSpeechSynth`, `createClipPlayer`) i predaje ih
+`main.tsx` pravi i platformske servise (`BrowserClock`, `createSpeechSynth`, `createClipPlayer`, `createRecorder`…) i predaje ih
 kao `BootstrapDeps.platform` (`PlatformServices = Omit<AppServices, 'repo' | 'settingsStore'>`); `bootstrap`
 ih bez izmene stavlja u `AppServices` (novi servisi — recognizer, sfx — dodaju se samo u `AppServices` i `main.tsx`).
 
@@ -404,10 +404,12 @@ export interface ClipPlayer {                // snimci roditeljevog glasa
 export type { SfxName } from '../core/model';   // definisan u core (reducer ga emituje), ADR-0012
 export interface Sfx { play(name: SfxName): Promise<void>; unlock(): void }
 
+export type RecorderError = 'not-allowed' | 'unsupported' | 'failed';   // poruka Error-a kojim start() odbija
 export interface Recorder {
   readonly supported: boolean;
-  start(): Promise<void>;              // baca 'not-allowed' ako nema dozvole
-  stop(): Promise<{ blob: Blob; mimeType: string }>;
+  start(): Promise<void>;              // baca 'not-allowed' ako nema dozvole ('unsupported', 'failed')
+  stop(): Promise<{ blob: Blob; mimeType: string }>;   // posle auto-stopa vraća taj snimak
+  onAutoStop: (() => void) | null;     // sam stao posle 10 s (ADR-0016)
 }
 
 export interface ImageResizer {        // slika reči iz fajla/kamere (T-025)
@@ -434,7 +436,7 @@ Adapteri — ključna pravila:
   `tink` = sine 1800 Hz kratko; `joy` = 3 rastuća tona; `fanfare` = kratka 4-tonska melodija;
   trube = različite kombinacije tonova). Bez tužnih/silaznih "neuspeh" zvukova.
 - **recorder**: MIME tip prvi podržan od `audio/webm;codecs=opus`, `audio/mp4`, `audio/webm`;
-  automatski stop posle 10 s.
+  automatski stop posle 10 s (`onAutoStop`, ADR-0016).
 - **BrowserClock**: `timeScale` = `window.__TRKA_E2E__?.timeScale ?? 1` (samo e2e postavlja; vidi §11.3).
   Čita se pri svakom `setTimeout` pozivu; vrednost koja nije konačan broj > 0 → 1. `now()` se ne skalira.
 
@@ -488,6 +490,20 @@ Detalji adaptera (T-025):
   Node-u; Blob bez tipa → `application/octet-stream`) i `dataUrlToBlob(url)` (base64 ili percent-encoded; prazan tip →
   `text/plain;charset=US-ASCII`; neispravan URL ili base64 → izuzetak). Međusobno su inverzne (isti MIME tip i bajtovi).
 
+Detalji adaptera (T-026):
+- **recorder** (`platform/audio/recorder.ts`): `createRecorder({ MediaRecorder, getUserMedia, timers })` +
+  `browserRecorderDeps(win = window)` (`getUserMedia` se traži na `navigator.mediaDevices` pri svakom pozivu).
+  `supported` = postoje i `MediaRecorder` i `getUserMedia`. `start()`: `getUserMedia({ audio: true })` →
+  `pickMimeType(MediaRecorder.isTypeSupported)` (prvi podržan iz `RECORDING_MIME_TYPES`; nijedan ili nema provere → `''`,
+  pa bira browser) → `new MediaRecorder(stream, { mimeType })` → `start()`. Greške: `NotAllowedError`/`SecurityError`/
+  `PermissionDeniedError` → `Error('not-allowed')`, bez podrške → `'unsupported'`, sve ostalo → `'failed'`. `start()` dok
+  se snima vraća isto obećanje. `stop()` (i dok `start()` još traje) zaustavlja i vraća `{ blob, mimeType }` (tip je
+  `MediaRecorder.mimeType`, pa izabrani, pa `audio/webm`; prazni delovi se izbacuju); bez započetog snimanja odbija.
+  Posle `MAX_RECORDING_MS` = 10 000 ms adapter sam zove `MediaRecorder.stop()` i, kad se snimak završi, `onAutoStop`;
+  sledeći `stop()` vraća taj snimak. Tajmer limita je **realno** vreme (`timers` = `window`, ne `BrowserClock`: 10 s je
+  ograničenje veličine snimka, a e2e skalira vreme igre). Mikrofon (sve trake strima) se oslobađa čim snimanje stane
+  ili ne uspe. Recorder je u `AppServices.recorder` (instancira `main.tsx`).
+
 `src/platform/fakes/` (uvoz iz `platform/fakes`) sadrži: `FakeClock` (ručno pomeranje vremena `advance(ms)`;
 okida dospele callback-ove redom po vremenu dospeća, a iste po redu zakazivanja, uključujući one zakazane
 tokom `advance`; `pendingCount`), `FakeRecognizer` (`emitResult`, `emitError`, prati `started`/`startCount`;
@@ -495,7 +511,8 @@ tokom `advance`; `pendingCount`), `FakeRecognizer` (`emitResult`, `emitError`, p
 resolve odmah ili ručno sa `{ autoResolve: false }` + `finish()`/`finishAll()`; `cancel()` resolve-uje sve),
 `FakeClipPlayer` (beleži `played`, isto auto/ručno; `stop()` resolve-uje), `FakeSfx` (beleži imena,
 `unlockCount`), `FakeAudioContext` (lažni Web Audio graf: čvorovi, veze, zakazane promene
-`AudioParam`-a, `resumeCount`; za testove `sfx`/`audioContext`), `FakeRecorder` (`{ denied: true }` → `start()` odbija sa `Error('not-allowed')`), `FakeImageResizer` (beleži `files`,
+`AudioParam`-a, `resumeCount`; za testove `sfx`/`audioContext`), `FakeRecorder` (`{ denied: true }` → `start()` odbija sa `Error('not-allowed')`; `fail` = greška sledećih
+`start()` poziva; `autoStop()` glumi limit od 10 s i zove `onAutoStop`; `stop()` vraća nov mali Blob, beleži ih u `results`), `FakeImageResizer` (beleži `files`,
 vraća mali `image/jpeg` Blob po pozivu u `results`; `fail = true` → odbija).
 
 ---
@@ -794,8 +811,7 @@ Hash router (`#/...`, ADR-0002). Rute:
   polje). Sačuvaj: nova reč `id = crypto.randomUUID()`, `order = nextOrder(listWords(levelId))` (kraj liste);
   izmena čuva `id`, `levelId`, `order`, `recordingId`. Posle Sačuvaj/Obriši (`ConfirmDelete` → `repo.deleteWord`) poziva se
   `refreshWordCounts`; Sačuvaj, Otkaži i Obriši vode na listu reči nivoa sa `replace`. Strelica nazad → lista reči
-  nivoa. Prazan slot `data-slot="recording"` (snimak glasa, T-026) je mesto za tu sekciju u layout-u. Greška upisa →
-  `role="alert"`, editor ostaje otvoren.
+  nivoa. Greška upisa → `role="alert"`, editor ostaje otvoren.
   Slika iz fajla ili kamere (T-025, slot `data-slot="image-media"`): "Izaberi sliku" (`<input type="file"
   accept="image/*">`) i "Slikaj" (isti input sa `capture="environment"`) su `<label>` stilizovane kao dugmad oko vizuelno
   skrivenog inputa (pouzdano otvara izbor na iOS-u; input dobija ime iz labele). Izabrani fajl ide kroz
@@ -806,6 +822,21 @@ Hash router (`#/...`, ADR-0002). Rute:
   (best-effort). Ako `saveWord` padne, novi `MediaRecord` se briše (bez siročadi). Otkaži ne upisuje ništa. "Vrati emoji"
   (samo dok je slika fotografija) vraća poslednji emoji forme (za reč koja je već imala fotografiju ⭐); izbor emoji-ja
   (paleta, "Drugi emoji" ili "Vrati emoji") odbacuje izabranu fotografiju, a pri čuvanju se stari `MediaRecord` briše.
+  Snimak glasa (T-026, `fieldset` "Snimak glasa", `data-slot="recording"`): stanje `recording-state` sa
+  `data-recording="none|stored|new"` i tekstom ("Nema snimka…", "Reč ima snimak.", "Novi snimak — čuva se kad pritisnete
+  Sačuvaj.", posle brisanja sačuvanog "Snimak će biti obrisan kad pritisnete Sačuvaj."). "Snimi" → `AppServices.recorder.start()`
+  (dok se otvara mikrofon `role="status"` "Uključujem mikrofon…"); dok snima: `recording-now` (`role="status"`, crvena
+  tačka sa pulsom 1 Hz, "Snimam… Pritisnite Stop…") i dugme "Stop" umesto "Snimi"; Sačuvaj je onemogućeno. "Stop" ili
+  auto-stop posle 10 s (`recorder.onAutoStop`) → snimak postaje novi snimak reči. "Pusti" (novi snimak, inače sačuvani iz
+  `media`) → `AppServices.clipPlayer.play` (dok svira `recording-playing` "Puštam snimak…"; nema medija → `role="alert"`
+  "Snimak nije pronađen."). "Obriši snimak" (ime različito od brisanja reči) uklanja snimak iz forme. Kao fotografija,
+  izmena se upisuje **tek na Sačuvaj**: novi snimak `putMedia({ id: crypto.randomUUID(), kind: 'audio', mimeType, blob,
+  createdAt })` → `saveWord` sa `recordingId` (bez snimka polje se izostavlja) → `deleteMedia` starog snimka (best-effort);
+  ako `saveWord` padne, novi snimak se briše. Odbijen mikrofon → `role="alert"` "Mikrofon nije dozvoljen. Dozvolite
+  pristup mikrofonu u podešavanjima browsera, pa pokušajte ponovo." (editor radi dalje, reč se može sačuvati); ostale
+  greške → "Snimanje nije uspelo…"; bez podrške (`recorder.supported=false`) napomena i bez "Snimi" (sačuvani snimak
+  se i dalje može pustiti/obrisati). Izlazak iz editora zaustavlja snimanje (oslobađa mikrofon) i puštanje.
+  Na stazi kontroler pušta snimak umesto sinteze, a pri poslednjem ponavljanju sporo (`ClipPlayer` `slow` → 0,75).
 - **WordImage** (`ui/components/WordImage.tsx`, T-025): `{ image: WordImage, blob?, emojiClass?, photoClass?, testId? }`.
   Emoji → `<span aria-hidden>`; `media` → čita `MediaRecord` iz `AppServices.repo` i prikazuje `<img alt="">` preko
   object URL-a; `blob` (nesačuvana slika editora) ima prednost nad sačuvanom. URL se oslobađa (`revokeObjectURL`) pri
@@ -948,7 +979,8 @@ Hash router (`#/...`, ADR-0002). Rute:
 Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { name: 'Sačuvaj' })`), testid samo
 gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `parent-level-words`,
 `word-row-<wordId>` + `has-recording`, `confirm-delete`, `word-editor` + `data-mode`, `pass-phrase-chip`,
-`word-picture` + `data-image-kind`, `word-picture-image`, `word-image` (slika u redu liste), `stats-row-<wordId>`).
+`word-picture` + `data-image-kind`, `word-picture-image`, `word-image` (slika u redu liste), `recording-state` +
+`data-recording`, `recording-now`, `recording-playing`, `stats-row-<wordId>`).
 
 ---
 
@@ -1153,3 +1185,4 @@ Svaki task mora završiti sa `scripts/verify.sh` → exit 0.
 | [ADR-0013](decisions/ADR-0013-krupna-staza-i-kamera.md) | Krupna staza: razmera po orijentaciji, kamera prati auto |
 | [ADR-0014](decisions/ADR-0014-seed-u-jednoj-transakciji.md) | Seed kroz `Repository.seedOnce`; `replaceAll` postavlja `seeded`; fallback na memoriju |
 | [ADR-0015](decisions/ADR-0015-kraj-roditeljske-sesije.md) | Roditeljska sesija se završava i pri izlasku na dečju rutu |
+| [ADR-0016](decisions/ADR-0016-recorder-auto-stop.md) | Recorder: `onAutoStop` u portu, limit 10 s u realnom vremenu, snimak se čuva na Sačuvaj |
