@@ -10,6 +10,7 @@ import { LevelWordsScreen } from '../ui/screens/parent/LevelWordsScreen';
 import { WordEditor } from '../ui/screens/parent/WordEditor';
 import { SettingsScreen } from '../ui/screens/parent/SettingsScreen';
 import { AboutScreen } from '../ui/screens/parent/AboutScreen';
+import { ProgressScreen } from '../ui/screens/parent/ProgressScreen';
 import {
   HOME_HASH,
   PARENT_HOME_HASH,
@@ -43,10 +44,12 @@ function screenFor(route: Route) {
       return <WordEditor key={`edit-${route.wordId}`} wordId={route.wordId} />;
     case 'parentSettings':
       return <SettingsScreen />;
+    case 'parentProgress':
+      return <ProgressScreen />;
     case 'parentAbout':
       return <AboutScreen />;
     default:
-      // Parent screens not built yet (progress, backup) go back to the parent menu; the garage
+      // Parent screens not built yet (backup) go back to the parent menu; the garage
       // (T-029/T-030) goes home.
       return (
         <PlaceholderScreen

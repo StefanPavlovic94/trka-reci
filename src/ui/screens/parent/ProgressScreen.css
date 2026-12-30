@@ -1,0 +1,68 @@
+/* ProgressScreen: "Danas" / "Ukupno" switch and one statistics table per level. */
+.progress__period {
+  display: flex;
+  gap: 8px;
+}
+
+.progress__period-button {
+  flex: 1 1 0;
+}
+
+.progress__period-button[aria-pressed='true'] {
+  background: var(--color-focus);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* A narrow phone scrolls the table sideways instead of squeezing the columns. */
+.progress__scroll {
+  overflow-x: auto;
+  border-radius: 12px;
+  background: var(--color-card-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.progress__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.progress__caption {
+  padding: 10px 12px 4px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.progress__table th,
+.progress__table td {
+  padding: 8px 6px;
+  border-top: 1px solid #eceff1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.progress__table thead th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #616161;
+}
+
+.progress__table th:first-child {
+  padding-left: 12px;
+  text-align: left;
+}
+
+.progress__table th.progress__word {
+  font-weight: 500;
+  white-space: normal;
+}
+
+.progress__table td:last-child,
+.progress__table th:last-child {
+  padding-right: 12px;
+}
+
+.progress__clear {
+  align-self: flex-start;
+}
