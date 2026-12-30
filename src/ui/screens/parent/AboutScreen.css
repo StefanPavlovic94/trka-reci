@@ -1,0 +1,34 @@
+/* AboutScreen: plain readable text for the parent; the speech therapist notice stands out. */
+.parent-about__notice {
+  padding: 12px 14px;
+  border-left: 6px solid var(--color-focus);
+  border-radius: 12px;
+  background: var(--color-card-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.parent-about__notice-main {
+  margin: 0 0 6px;
+  font-size: 1.125rem;
+}
+
+.parent-about__notice-more {
+  margin: 0;
+}
+
+.parent-about__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.parent-about__subtitle {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.parent-about__text {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
