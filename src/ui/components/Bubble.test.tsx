@@ -1,9 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { Bubble, MISSING_IMAGE_EMOJI } from './Bubble';
+import { cleanup, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/preact';
+import type { ComponentChildren } from 'preact';
+import { createTestServices, withServices, type TestServices } from '../../app/testServices';
+import { Bubble } from './Bubble';
 import bubbleCss from './Bubble.css?raw';
+import { MISSING_IMAGE_EMOJI } from './WordImage';
 
-afterEach(cleanup);
+let services: TestServices = createTestServices();
+const render = (ui: ComponentChildren) => renderUi(withServices(ui, services));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  services = createTestServices();
+});
 
 describe('Bubble', () => {
   it('shows the emoji of the word and no text of the word', () => {
@@ -25,29 +35,36 @@ describe('Bubble', () => {
     expect(onTap).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the photo of a media word (filling most of the bubble)', () => {
-    render(
-      <Bubble
-        image={{ kind: 'media', mediaId: 'm1' }}
-        mediaSrc="blob:http://localhost/abc"
-        label="Ponovi reč"
-        onTap={() => {}}
-      />,
+  it('shows the photo of a media word (filling most of the bubble)', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/abc');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    await services.repo.putMedia({
+      id: 'm1',
+      kind: 'image',
+      mimeType: 'image/jpeg',
+      blob: new Blob(['x'], { type: 'image/jpeg' }),
+      createdAt: '2026-12-30T10:00:00.000Z',
+    });
+    const view = render(
+      <Bubble image={{ kind: 'media', mediaId: 'm1' }} label="Ponovi reč" onTap={() => {}} />,
     );
     const bubble = screen.getByTestId('bubble');
     expect(bubble.getAttribute('data-image-kind')).toBe('media');
+    await waitFor(() => expect(screen.getByTestId('bubble-image').tagName).toBe('IMG'));
     const img = screen.getByTestId('bubble-image') as HTMLImageElement;
-    expect(img.tagName).toBe('IMG');
     expect(img.getAttribute('src')).toBe('blob:http://localhost/abc');
     expect(img.getAttribute('alt')).toBe('');
+    expect(img.getAttribute('class')).toBe('bubble__photo');
     expect(bubble.textContent).toBe('');
     expect(bubbleCss).toMatch(/\.bubble__photo\s*\{[^}]*width:\s*78%/);
+    view.unmount();
+    expect(revoke).toHaveBeenCalledWith('blob:http://localhost/abc');
   });
 
   it('a media word without a loaded photo shows a placeholder picture', () => {
     render(<Bubble image={{ kind: 'media', mediaId: 'm1' }} label="x" onTap={() => {}} />);
-    expect(screen.getByTestId('bubble').getAttribute('data-image-kind')).toBe('emoji');
     expect(screen.getByTestId('bubble-image').textContent).toBe(MISSING_IMAGE_EMOJI);
+    expect(screen.getByTestId('bubble-image').getAttribute('class')).toBe('bubble__emoji');
   });
 
   it('fills the bubble slot, is at least the touch minimum and has a big picture', () => {

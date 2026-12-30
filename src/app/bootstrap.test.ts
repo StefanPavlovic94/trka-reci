@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../core/settings/settings';
 import { MemoryRepository } from '../storage/memoryRepository';
 import { SETTINGS_KEY, createSettingsStore } from '../storage/settingsStore';
-import { FakeClipPlayer, FakeClock, FakeRecognizer, FakeSfx, FakeSynth } from '../platform/fakes';
+import {
+  FakeClipPlayer,
+  FakeClock,
+  FakeImageResizer,
+  FakeRecognizer,
+  FakeSfx,
+  FakeSynth,
+} from '../platform/fakes';
 import { bootstrap } from './bootstrap';
 import { progress, resetState, settings, wordCounts } from './state';
 
@@ -22,6 +29,7 @@ const platform = {
   clipPlayer: new FakeClipPlayer(),
   recognizer: new FakeRecognizer(),
   sfx: new FakeSfx(),
+  imageResizer: new FakeImageResizer(),
 };
 
 describe('bootstrap', () => {
@@ -42,6 +50,7 @@ describe('bootstrap', () => {
     expect(services.clipPlayer).toBe(platform.clipPlayer);
     expect(services.recognizer).toBe(platform.recognizer);
     expect(services.sfx).toBe(platform.sfx);
+    expect(services.imageResizer).toBe(platform.imageResizer);
     expect(await repo.listWords('l1')).toHaveLength(6);
     expect(progress.value.unlockedLevelIds).toEqual(['l1']);
     expect(wordCounts.value).toEqual({ l1: 6, l2: 6, l3: 8, l4: 5 });

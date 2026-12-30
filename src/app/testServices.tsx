@@ -1,7 +1,14 @@
 // Test helper: AppServices built from the fakes in platform/fakes and an in-memory repository, and
 // a render wrapper that provides them (component tests of screens that use `useServices`).
 import type { ComponentChildren } from 'preact';
-import { FakeClipPlayer, FakeClock, FakeRecognizer, FakeSfx, FakeSynth } from '../platform/fakes';
+import {
+  FakeClipPlayer,
+  FakeClock,
+  FakeImageResizer,
+  FakeRecognizer,
+  FakeSfx,
+  FakeSynth,
+} from '../platform/fakes';
 import { MemoryRepository } from '../storage/memoryRepository';
 import { createSettingsStore } from '../storage/settingsStore';
 import { ServicesContext, type AppServices } from './services';
@@ -13,6 +20,7 @@ export interface TestServices extends AppServices {
   clipPlayer: FakeClipPlayer;
   recognizer: FakeRecognizer;
   sfx: FakeSfx;
+  imageResizer: FakeImageResizer;
 }
 
 /** Fresh fake services (empty repository: seed it with `seedDefaults` when words are needed). */
@@ -25,6 +33,7 @@ export function createTestServices(overrides: Partial<TestServices> = {}): TestS
     clipPlayer: new FakeClipPlayer(),
     recognizer: new FakeRecognizer(),
     sfx: new FakeSfx(),
+    imageResizer: new FakeImageResizer(),
     ...overrides,
   };
 }

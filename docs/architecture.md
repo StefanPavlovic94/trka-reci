@@ -409,6 +409,10 @@ export interface Recorder {
   start(): Promise<void>;              // baca 'not-allowed' ako nema dozvole
   stop(): Promise<{ blob: Blob; mimeType: string }>;
 }
+
+export interface ImageResizer {        // slika reči iz fajla/kamere (T-025)
+  resize(file: Blob): Promise<Blob>;   // JPEG ≤ 512 px po dužoj strani; odbija ako se ne može dekodirati
+}
 ```
 
 Adapteri — ključna pravila:
@@ -472,6 +476,18 @@ Detalji adaptera (T-015):
   kroz `Clock` (u e2e skalirano); bez AudioContext-a, za zvuk koji nije u tabeli (trube iz T-030) ili kad Web Audio
   baci izuzetak → resolve odmah, bez greške. Sfx je u `AppServices.sfx`.
 
+Detalji adaptera (T-025):
+- **imageResize** (`platform/media/imageResize.ts`): `resizeImage(file, deps = browserImageResizeDeps())` → JPEG Blob
+  (`IMAGE_MIME_TYPE`, `JPEG_QUALITY` = 0.85), veličina `fitWithin(size, MAX_IMAGE_SIZE = 512)` — duža strana ≤ 512 px,
+  odnos stranica se čuva, manja slika se **ne** uvećava (zaokruženo, min 1 px). Pre crtanja platno se boji belom
+  (providni PNG ne postaje crn JPEG). `deps = { decode(file), createCanvas(w, h) }` (testovi: mock canvas);
+  `browserImageResizeDeps(win = window)`: `createImageBitmap` (EXIF orijentacija), a kad ga nema ili odbije format
+  (npr. SVG) → `<img>` + object URL (oslobađa se); `<canvas>.toBlob`. Neuspeh dekodiranja/kodiranja → odbijanje.
+  Port: `createImageResizer(deps?)` → `ImageResizer`, u `AppServices.imageResizer` (instancira `main.tsx`).
+- **dataUrl** (`platform/media/dataUrl.ts`): `blobToDataUrl(blob)` → `data:<type>;base64,…` (bez `FileReader`, radi i u
+  Node-u; Blob bez tipa → `application/octet-stream`) i `dataUrlToBlob(url)` (base64 ili percent-encoded; prazan tip →
+  `text/plain;charset=US-ASCII`; neispravan URL ili base64 → izuzetak). Međusobno su inverzne (isti MIME tip i bajtovi).
+
 `src/platform/fakes/` (uvoz iz `platform/fakes`) sadrži: `FakeClock` (ručno pomeranje vremena `advance(ms)`;
 okida dospele callback-ove redom po vremenu dospeća, a iste po redu zakazivanja, uključujući one zakazane
 tokom `advance`; `pendingCount`), `FakeRecognizer` (`emitResult`, `emitError`, prati `started`/`startCount`;
@@ -479,7 +495,8 @@ tokom `advance`; `pendingCount`), `FakeRecognizer` (`emitResult`, `emitError`, p
 resolve odmah ili ručno sa `{ autoResolve: false }` + `finish()`/`finishAll()`; `cancel()` resolve-uje sve),
 `FakeClipPlayer` (beleži `played`, isto auto/ručno; `stop()` resolve-uje), `FakeSfx` (beleži imena,
 `unlockCount`), `FakeAudioContext` (lažni Web Audio graf: čvorovi, veze, zakazane promene
-`AudioParam`-a, `resumeCount`; za testove `sfx`/`audioContext`), `FakeRecorder` (`{ denied: true }` → `start()` odbija sa `Error('not-allowed')`).
+`AudioParam`-a, `resumeCount`; za testove `sfx`/`audioContext`), `FakeRecorder` (`{ denied: true }` → `start()` odbija sa `Error('not-allowed')`), `FakeImageResizer` (beleži `files`,
+vraća mali `image/jpeg` Blob po pozivu u `results`; `fail = true` → odbija).
 
 ---
 
@@ -758,7 +775,7 @@ Hash router (`#/...`, ADR-0002). Rute:
   signal `progress`. `l1` je uvek uključen i onemogućen; nivo bez reči nosi napomenu da se ne može igrati.
 - **LevelWordsScreen** (`ui/screens/parent/LevelWordsScreen.tsx`, `data-testid="parent-level-words"`, T-023):
   strelica nazad → `#/roditelj/nivoi`; red po reči (`word-row-<wordId>`) je link na `#/roditelj/rec/<encodeURIComponent(id)>`
-  sa slikom (emoji; za `kind: 'media'` privremeno 🖼️ dok T-025 ne uvede `WordImage`), tekstom i oznakom snimka
+  sa slikom (`WordImage`, `word-image`: emoji ili fotografija 40 × 40 px), tekstom i oznakom snimka
   (`has-recording`, `aria-label` "ima snimak"); dugmad "Pomeri gore/dole: <tekst>" (zamena sa susedom →
   `repo.reorderWords`) i "Obriši: <tekst>" → dijalog potvrde (`role="alertdialog"`, `confirm-delete`, fokus na
   "Otkaži", Escape zatvara) → `repo.deleteWord`. Posle svake izmene lista se ponovo čita iz repo-a i zove se
@@ -775,11 +792,26 @@ Hash router (`#/...`, ADR-0002). Rute:
   `DEFAULT_NEW_WORD_EMOJI` ⭐. Čiste pomoćne funkcije su u `ui/screens/parent/wordForm.ts`. Prazan/predug tekst ili
   neispravan slobodan emoji → Sačuvaj onemogućeno + inline `role="alert"` (poruka o tekstu tek kad roditelj dirne
   polje). Sačuvaj: nova reč `id = crypto.randomUUID()`, `order = nextOrder(listWords(levelId))` (kraj liste);
-  izmena čuva `id`, `levelId`, `order`, `recordingId`. Reč sa fotografijom (`media`) je zadržava dok se ne izabere
-  emoji; tada se njen `MediaRecord` briše. Posle Sačuvaj/Obriši (`ConfirmDelete` → `repo.deleteWord`) poziva se
+  izmena čuva `id`, `levelId`, `order`, `recordingId`. Posle Sačuvaj/Obriši (`ConfirmDelete` → `repo.deleteWord`) poziva se
   `refreshWordCounts`; Sačuvaj, Otkaži i Obriši vode na listu reči nivoa sa `replace`. Strelica nazad → lista reči
-  nivoa. Prazni slotovi `data-slot="image-media"` (slika iz fajla/kamere, T-025) i `data-slot="recording"` (snimak
-  glasa, T-026) su mesta za te sekcije u layout-u. Greška upisa → `role="alert"`, editor ostaje otvoren.
+  nivoa. Prazan slot `data-slot="recording"` (snimak glasa, T-026) je mesto za tu sekciju u layout-u. Greška upisa →
+  `role="alert"`, editor ostaje otvoren.
+  Slika iz fajla ili kamere (T-025, slot `data-slot="image-media"`): "Izaberi sliku" (`<input type="file"
+  accept="image/*">`) i "Slikaj" (isti input sa `capture="environment"`) su `<label>` stilizovane kao dugmad oko vizuelno
+  skrivenog inputa (pouzdano otvara izbor na iOS-u; input dobija ime iz labele). Izabrani fajl ide kroz
+  `AppServices.imageResizer` (dok traje: `role="status"` "Obrađujem sliku…", Sačuvaj onemogućeno; neuspeh → `role="alert"`,
+  slika se ne menja), pa se prikazuje kao pregled u `word-picture` (`data-image-kind="media"`, `<img>`
+  `word-picture-image`). Nova slika se čuva **tek na Sačuvaj**: `putMedia({ id: crypto.randomUUID(), kind: 'image',
+  mimeType, blob, createdAt })` → `saveWord` sa `image = { kind: 'media', mediaId }` → `deleteMedia` prethodne fotografije
+  (best-effort). Ako `saveWord` padne, novi `MediaRecord` se briše (bez siročadi). Otkaži ne upisuje ništa. "Vrati emoji"
+  (samo dok je slika fotografija) vraća poslednji emoji forme (za reč koja je već imala fotografiju ⭐); izbor emoji-ja
+  (paleta, "Drugi emoji" ili "Vrati emoji") odbacuje izabranu fotografiju, a pri čuvanju se stari `MediaRecord` briše.
+- **WordImage** (`ui/components/WordImage.tsx`, T-025): `{ image: WordImage, blob?, emojiClass?, photoClass?, testId? }`.
+  Emoji → `<span aria-hidden>`; `media` → čita `MediaRecord` iz `AppServices.repo` i prikazuje `<img alt="">` preko
+  object URL-a; `blob` (nesačuvana slika editora) ima prednost nad sačuvanom. URL se oslobađa (`revokeObjectURL`) pri
+  promeni slike i uklanjanju komponente; ako se ukloni pre nego što se slika pročita, URL se i ne pravi. Dok slika nije
+  učitana ili je nema → `MISSING_IMAGE_EMOJI` 🖼️. Koren nosi `data-image-kind` onoga što je prikazano. Koriste je
+  `Bubble`, lista reči i editor.
 - **ParentGate**: `HoldButton` (zupčanik, `data-testid="parent-gear"`) — `pointerdown` pokreće timer
   3000 ms (realno vreme, ne `timeScale`), `pointerup/leave/cancel` pre isteka poništava; dodir bez
   držanja ne radi ništa. Posle 3 s otvara `PinPad` (overlay, cifre 0–9, brisanje, "Otkaži"); tačan
@@ -852,11 +884,11 @@ Hash router (`#/...`, ADR-0002). Rute:
     (`driveMs`, za cilj `finishMs`, puta `readTimeScale(window)` iz `platform/clock` — isto čekanje kao u kontroleru),
     `showsBubble(phase)` (oblačić u `speaking | gap | listening | waitingConfirm | speakingFinal`; tokom vožnje i na
     cilju nema oblačića).
-  - `Bubble` (`ui/components/Bubble.tsx`): `{ image: WordImage, mediaSrc?, label, onTap }`; dugme (`aria-label`
+  - `Bubble` (`ui/components/Bubble.tsx`): `{ image: WordImage, label, onTap }`; dugme (`aria-label`
     "Ponovi reč") koje popunjava slot `race-bubble` (180 × 180 sveta = 0,75 × širina auta); SVG oblačić sa repom
     nadole, emoji ~60 % širine ili fotografija 78 %; bez teksta reči; dodir → `controller.tapBubble()`; pojavljuje se
-    samo prelivom providnosti (ne smanjuje se). Fotografiju (`media`) `RaceScreen` čita iz repo-a i pravi object URL
-    (oslobađa ga pri promeni/izlasku); dok je nema → emoji 🖼️ (T-025 to zamenjuje komponentom `WordImage`).
+    samo prelivom providnosti (ne smanjuje se). Sliku crta `WordImage` (`bubble-image`; fotografiju čita iz repo-a i
+    oslobađa object URL pri promeni zastavice/izlasku); `data-image-kind` oblačića je vrsta slike reči (`image.kind`).
   - `Confetti` (`ui/components/Confetti.tsx`): prop `burst` (signal-brojač `controller.confetti`); svaka promena
     prikazuje 24 SVG komadića ~1 s (`CONFETTI_MS`, CSS pad + providnost, `pointer-events: none`, `data-testid="confetti"`).
   - Koren `race-screen` nosi `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` iz `raceState`.
@@ -905,7 +937,7 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `race-bubble` | slot za oblačić iznad auta (u `race-world`, samo kad ekran prosledi `bubble`) |
 | `flag-<1..5>` + `data-raised` | zastavice |
 | `finish-line` | karirani cilj |
-| `bubble` + `data-image-kind` (`emoji`/`media`), `bubble-image` | oblačić i slika u njemu |
+| `bubble` + `data-image-kind` (`emoji`/`media` = vrsta slike reči), `bubble-image` (`<img>` kad je fotografija učitana) | oblačić i slika u njemu |
 | `confetti` | konfete (~1 s posle zastavice) |
 | `parent-confirm` | palac |
 | `mic-banner` | poruka o mikrofonu |
@@ -916,7 +948,7 @@ Hash router (`#/...`, ADR-0002). Rute:
 Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { name: 'Sačuvaj' })`), testid samo
 gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `parent-level-words`,
 `word-row-<wordId>` + `has-recording`, `confirm-delete`, `word-editor` + `data-mode`, `pass-phrase-chip`,
-`word-picture` + `data-image-kind`, `stats-row-<wordId>`).
+`word-picture` + `data-image-kind`, `word-picture-image`, `word-image` (slika u redu liste), `stats-row-<wordId>`).
 
 ---
 

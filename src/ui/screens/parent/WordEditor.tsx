@@ -1,16 +1,18 @@
 // Word editor in the parent area (#/roditelj/nivoi/:levelId/nova and #/roditelj/rec/:wordId, PRD §3.4,
 // architecture §10): text (required, trimmed, ≤ 40 characters), the "dovoljno za prolaz" list (comma
 // separated, shown as chips), the default picture as an emoji (palette or one free emoji), and
-// Sačuvaj / Otkaži / Obriši. Sections for a photo (T-025) and the parent's recording (T-026) have
-// their place in the layout.
+// Sačuvaj / Otkaži / Obriši. A photo from a file ("Izaberi sliku") or the camera ("Slikaj") replaces
+// the emoji (shrunk to a ≤ 512 px JPEG by AppServices.imageResizer, previewed, written to `media` only
+// on Sačuvaj); "Vrati emoji" goes back to an emoji. The parent's recording (T-026) has its place in
+// the layout.
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { navigate } from '../../../app/router';
 import { useServices } from '../../../app/services';
 import { refreshWordCounts } from '../../../app/state';
 import { getLevel } from '../../../core/content/defaultContent';
-import type { LevelId, Word, WordImage } from '../../../core/model';
+import type { LevelId, Word, WordImage as WordImageValue } from '../../../core/model';
 import { BackButton } from '../../components/BackButton';
-import { MISSING_IMAGE_EMOJI } from '../../components/Bubble';
+import { WordImage } from '../../components/WordImage';
 import { strings } from '../../strings';
 import { ConfirmDelete } from './ConfirmDelete';
 import { levelWordsHash } from './LevelsScreen';
@@ -35,7 +37,7 @@ export type WordEditorProps =
 interface FormValues {
   text: string;
   passPhrases: string;
-  /** Picked emoji; `null` keeps the word's current non-emoji picture (a photo, T-025). */
+  /** Picked emoji; `null` = a photo (the newly picked one, or else the word's stored photo). */
   emoji: string | null;
 }
 
@@ -51,7 +53,7 @@ type Load =
   { state: 'loading' } | { state: 'ready'; word?: Word } | { state: 'missing' | 'failed' };
 
 export function WordEditor(props: WordEditorProps) {
-  const { repo } = useServices();
+  const { repo, clock, imageResizer } = useServices();
   const { wordId } = props;
   const [load, setLoad] = useState<Load>(() =>
     wordId === undefined ? { state: 'ready' } : { state: 'loading' },
@@ -62,6 +64,12 @@ export function WordEditor(props: WordEditorProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** Photo picked in this visit (already shrunk), not saved yet. */
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  /** Emoji that "Vrati emoji" brings back. */
+  const [lastEmoji, setLastEmoji] = useState(DEFAULT_NEW_WORD_EMOJI);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   useEffect(() => {
     if (wordId === undefined) return;
@@ -70,6 +78,7 @@ export function WordEditor(props: WordEditorProps) {
       (word) => {
         if (!active) return;
         if (word) setForm(formOf(word));
+        if (word?.image.kind === 'emoji') setLastEmoji(word.image.emoji);
         setLoad(word ? { state: 'ready', word } : { state: 'missing' });
       },
       (e: unknown) => {
@@ -89,7 +98,7 @@ export function WordEditor(props: WordEditorProps) {
   const textError = validateText(form.text);
   const customInvalid = customEmoji.trim() !== '' && !isSingleEmoji(customEmoji);
   const phrases = parsePassPhrases(form.passPhrases);
-  const canSave = load.state === 'ready' && !textError && !customInvalid && !busy;
+  const canSave = load.state === 'ready' && !textError && !customInvalid && !busy && !photoBusy;
 
   const leave = useCallback(() => navigate(listHash, { replace: true }), [listHash]);
 
@@ -109,25 +118,51 @@ export function WordEditor(props: WordEditorProps) {
     }
   };
 
+  /** Stores the picked photo as a new MediaRecord; returns its id. */
+  const storePhoto = async (blob: Blob): Promise<string> => {
+    const id = crypto.randomUUID();
+    await repo.putMedia({
+      id,
+      kind: 'image',
+      mimeType: blob.type || 'image/jpeg',
+      blob,
+      createdAt: new Date(clock.now()).toISOString(),
+    });
+    return id;
+  };
+
   const save = () => {
     if (!canSave || !levelId) return;
-    const image: WordImage | undefined =
-      form.emoji !== null ? { kind: 'emoji', emoji: form.emoji } : word?.image;
-    const fields = {
-      text: form.text.trim(),
-      passPhrases: phrases,
-      image: image ?? { kind: 'emoji', emoji: DEFAULT_NEW_WORD_EMOJI },
-    };
+    const text = form.text.trim();
+    const { emoji } = form;
+    const oldMediaId = word?.image.kind === 'media' ? word.image.mediaId : null;
     void write(async () => {
-      if (word) {
-        await repo.saveWord({ ...word, ...fields });
-        // An emoji replaced the photo: its blob is not needed any more.
-        if (word.image.kind === 'media' && fields.image.kind === 'emoji') {
-          await repo.deleteMedia(word.image.mediaId);
-        }
+      let image: WordImageValue;
+      let newMediaId: string | null = null;
+      if (emoji !== null) {
+        image = { kind: 'emoji', emoji };
+      } else if (photo) {
+        newMediaId = await storePhoto(photo);
+        image = { kind: 'media', mediaId: newMediaId };
       } else {
-        const order = nextOrder(await repo.listWords(levelId));
-        await repo.saveWord({ id: crypto.randomUUID(), levelId, order, ...fields });
+        image = word?.image ?? { kind: 'emoji', emoji: DEFAULT_NEW_WORD_EMOJI };
+      }
+      const fields = { text, passPhrases: phrases, image };
+      try {
+        if (word) {
+          await repo.saveWord({ ...word, ...fields });
+        } else {
+          const order = nextOrder(await repo.listWords(levelId));
+          await repo.saveWord({ id: crypto.randomUUID(), levelId, order, ...fields });
+        }
+      } catch (e) {
+        // The word was not saved: do not leave its new photo behind.
+        if (newMediaId) await repo.deleteMedia(newMediaId).catch(console.error);
+        throw e;
+      }
+      // An emoji or a new photo replaced the stored photo: its blob is not needed any more.
+      if (oldMediaId && (image.kind !== 'media' || image.mediaId !== oldMediaId)) {
+        await repo.deleteMedia(oldMediaId).catch(console.error);
       }
     });
   };
@@ -142,11 +177,45 @@ export function WordEditor(props: WordEditorProps) {
   const pickEmoji = (emoji: string) => {
     setForm((f) => ({ ...f, emoji }));
     setCustomEmoji('');
+    setPhoto(null);
+    setLastEmoji(emoji);
   };
 
   const enterCustomEmoji = (value: string) => {
     setCustomEmoji(value);
-    if (isSingleEmoji(value)) setForm((f) => ({ ...f, emoji: value.trim() }));
+    if (isSingleEmoji(value)) {
+      setForm((f) => ({ ...f, emoji: value.trim() }));
+      setPhoto(null);
+      setLastEmoji(value.trim());
+    }
+  };
+
+  /** A file from "Izaberi sliku" / "Slikaj": shrink it and show it as the picture (saved on Sačuvaj). */
+  const pickPhoto = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    // Picking the same file again must fire `change` again.
+    input.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoError(null);
+    try {
+      const blob = await imageResizer.resize(file);
+      setPhoto(blob);
+      setForm((f) => ({ ...f, emoji: null }));
+      setCustomEmoji('');
+    } catch (e) {
+      console.error(e);
+      setPhotoError(strings.wordEditor.photoFailed);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  /** "Vrati emoji": back to the last emoji; the photo is dropped (deleted from media on Sačuvaj). */
+  const restoreEmoji = () => {
+    setPhoto(null);
+    setPhotoError(null);
+    setForm((f) => ({ ...f, emoji: lastEmoji }));
   };
 
   const title = wordId === undefined ? strings.wordEditor.titleNew : strings.wordEditor.titleEdit;
@@ -263,7 +332,14 @@ export function WordEditor(props: WordEditorProps) {
                 role="img"
                 aria-label={form.emoji ?? strings.wordEditor.pictureMedia}
               >
-                {form.emoji ?? MISSING_IMAGE_EMOJI}
+                {form.emoji ?? (
+                  <WordImage
+                    image={word?.image ?? { kind: 'emoji', emoji: DEFAULT_NEW_WORD_EMOJI }}
+                    blob={photo}
+                    testId="word-picture-image"
+                    photoClass="word-editor__photo"
+                  />
+                )}
               </span>
             </p>
             <div class="word-editor__palette" role="group" aria-label={strings.wordEditor.palette}>
@@ -302,8 +378,49 @@ export function WordEditor(props: WordEditorProps) {
                 {strings.wordEditor.customEmojiHint}
               </p>
             )}
-            {/* T-025: picture from a file or the camera ("Izaberi sliku", "Slikaj", "Vrati emoji"). */}
-            <div class="word-editor__slot" data-slot="image-media" />
+            <div class="word-editor__slot word-editor__photo-actions" data-slot="image-media">
+              <label class="parent-screen__button word-editor__file">
+                {strings.wordEditor.photoPick}
+                <input
+                  class="word-editor__file-input"
+                  type="file"
+                  accept="image/*"
+                  disabled={photoBusy || busy}
+                  onChange={(e) => void pickPhoto(e.currentTarget)}
+                />
+              </label>
+              <label class="parent-screen__button word-editor__file">
+                {strings.wordEditor.photoTake}
+                <input
+                  class="word-editor__file-input"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={photoBusy || busy}
+                  onChange={(e) => void pickPhoto(e.currentTarget)}
+                />
+              </label>
+              {form.emoji === null && (
+                <button
+                  type="button"
+                  class="parent-screen__button"
+                  disabled={photoBusy || busy}
+                  onClick={restoreEmoji}
+                >
+                  {strings.wordEditor.photoRestoreEmoji}
+                </button>
+              )}
+            </div>
+            {photoBusy && (
+              <p class="parent-screen__note" role="status">
+                {strings.wordEditor.photoProcessing}
+              </p>
+            )}
+            {photoError && (
+              <p class="parent-screen__alert" role="alert">
+                {photoError}
+              </p>
+            )}
           </fieldset>
 
           {/* T-026: the parent's recording ("Snimak glasa": Snimi / Pusti / Obriši). */}

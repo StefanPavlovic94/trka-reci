@@ -5,6 +5,7 @@ export { FakeSynth, type SpokenEntry } from './fakeSynth';
 export { FakeClipPlayer, type PlayedClip } from './fakeClipPlayer';
 export { FakeSfx } from './fakeSfx';
 export { FakeRecorder, FAKE_RECORDING_MIME } from './fakeRecorder';
+export { FakeImageResizer } from './fakeImageResizer';
 export {
   FakeAudioContext,
   FakeAudioNode,

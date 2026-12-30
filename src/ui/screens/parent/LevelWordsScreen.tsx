@@ -8,7 +8,7 @@ import { refreshWordCounts } from '../../../app/state';
 import { getLevel } from '../../../core/content/defaultContent';
 import type { LevelId, Word } from '../../../core/model';
 import { BackButton } from '../../components/BackButton';
-import { MISSING_IMAGE_EMOJI } from '../../components/Bubble';
+import { WordImage } from '../../components/WordImage';
 import { strings } from '../../strings';
 import { ConfirmDelete } from './ConfirmDelete';
 import './parent.css';
@@ -31,11 +31,14 @@ export function moveId(ids: readonly string[], index: number, delta: -1 | 1): st
 }
 
 function WordPicture({ word }: { word: Word }) {
-  // Photos (kind 'media') are shown by WordImage from T-025; until then the placeholder emoji.
-  const emoji = word.image.kind === 'emoji' ? word.image.emoji : MISSING_IMAGE_EMOJI;
   return (
     <span class="parent-words__image" aria-hidden="true">
-      {emoji}
+      <WordImage
+        image={word.image}
+        testId="word-image"
+        emojiClass="parent-words__emoji"
+        photoClass="parent-words__photo"
+      />
     </span>
   );
 }
