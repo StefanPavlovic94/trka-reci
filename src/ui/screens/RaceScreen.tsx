@@ -4,8 +4,9 @@
 // the big word bubble above him (tap → repeat the word), the drive to the next flag, raised flags and
 // a short confetti burst; at the finish the trophy and the big house button (back to #/). The
 // discreet thumb button (bottom left) is the parent's confirmation; when the microphone is unavailable
-// a non-blocking strip tells the parent to use it (the only text, meant for the parent). The gear and
-// the new reward come in later tasks.
+// a non-blocking strip tells the parent to use it (the only text, meant for the parent). The parent
+// gear (top right, hold 3 s + PIN) stops the race and goes to the home screen (ADR-0006). The new
+// reward comes in a later task.
 import { useEffect, useState } from 'preact/hooks';
 import { HOME_HASH, navigate } from '../../app/router';
 import { useServices, type AppServices } from '../../app/services';
@@ -20,6 +21,7 @@ import { Bubble } from '../components/Bubble';
 import { Confetti } from '../components/Confetti';
 import { HomeIcon, ThumbUpIcon } from '../components/icons';
 import { MicBanner } from '../components/MicBanner';
+import { ParentGate } from '../components/ParentGate';
 import { RaceStage } from '../components/RaceStage';
 import { Trophy } from '../components/Trophy';
 import { strings } from '../strings';
@@ -128,6 +130,15 @@ function RacePlay({ levelId }: RaceScreenProps) {
       </div>
       <Confetti burst={controller.confetti.value} />
       {phase === 'finished' && <RaceFinish />}
+      <ParentGate
+        class="race__gear"
+        onUnlock={() => {
+          // Stop speech, the recognizer and every timer right away (unmounting disposes again,
+          // which is a no-op). `replace`: a back gesture on home does not restart the race.
+          controller.dispose();
+          navigate(HOME_HASH, { replace: true });
+        }}
+      />
     </section>
   );
 }

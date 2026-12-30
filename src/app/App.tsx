@@ -4,7 +4,19 @@ import './app.css';
 import { HomeScreen } from '../ui/screens/HomeScreen';
 import { RaceScreen } from '../ui/screens/RaceScreen';
 import { PlaceholderScreen } from '../ui/screens/PlaceholderScreen';
-import { HOME_HASH, isHomeHash, navigate, useRoute, type Route } from './router';
+import { ParentHome } from '../ui/screens/parent/ParentHome';
+import {
+  HOME_HASH,
+  PARENT_HOME_HASH,
+  isHomeHash,
+  isParentRoute,
+  navigate,
+  useRoute,
+  type Route,
+} from './router';
+import { parentSession } from './state';
+
+const HOME: Route = { name: 'home' };
 
 /** Route → screen. Screens that do not exist yet render a temporary placeholder. */
 function screenFor(route: Route) {
@@ -14,21 +26,37 @@ function screenFor(route: Route) {
     case 'race':
       // A new screen (and race) for every level.
       return <RaceScreen key={route.levelId} levelId={route.levelId} />;
+    case 'parentHome':
+      return <ParentHome />;
     default:
-      // garage (T-029/T-030), parent screens (T-022+).
-      return <PlaceholderScreen name={route.name} />;
+      // Parent screens (T-023+) go back to the parent menu; the garage (T-029/T-030) goes home.
+      return (
+        <PlaceholderScreen
+          name={route.name}
+          backTo={isParentRoute(route) ? PARENT_HOME_HASH : HOME_HASH}
+        />
+      );
   }
 }
 
 export function App() {
-  const route = useRoute();
+  const parsed = useRoute();
+  // Guard (architecture §10): every #/roditelj* route needs the parent session; otherwise home.
+  const route = isParentRoute(parsed) && !parentSession.value ? HOME : parsed;
 
-  // Unknown routes render home; also normalize the address bar to `#/` (without a history entry).
+  useEffect(() => {
+    // Leaving the parent area for a child route (also by the back gesture) ends the parent session,
+    // so going forward again needs the hold and the PIN.
+    if (!isParentRoute(parsed)) parentSession.value = false;
+  }, [parsed]);
+
+  // Unknown and guarded routes render home; also normalize the address bar to `#/` (no history entry).
   useEffect(() => {
     if (route.name === 'home' && !isHomeHash(window.location.hash)) {
       navigate(HOME_HASH, { replace: true });
     }
-  }, [route]);
+    // `parsed` too: moving between two guarded routes keeps `route` the same (HOME).
+  }, [route, parsed]);
 
   return (
     <main class="app" data-testid="app-shell" data-route={route.name}>

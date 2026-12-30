@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { HOME_HASH, isHomeHash, parseRoute, type Route } from './router';
+import {
+  HOME_HASH,
+  PARENT_HOME_HASH,
+  isHomeHash,
+  isParentRoute,
+  parseRoute,
+  type Route,
+} from './router';
 
 describe('parseRoute', () => {
   const cases: [string, Route][] = [
@@ -70,5 +77,29 @@ describe('isHomeHash', () => {
     expect(isHomeHash('#/')).toBe(true);
     expect(isHomeHash('#/nepoznato')).toBe(false);
     expect(isHomeHash('#/garaza')).toBe(false);
+  });
+});
+
+describe('isParentRoute', () => {
+  it('is true exactly for the #/roditelj* routes', () => {
+    const parent = [
+      '#/roditelj',
+      '#/roditelj/nivoi',
+      '#/roditelj/nivoi/l1',
+      '#/roditelj/nivoi/l1/nova',
+      '#/roditelj/rec/abc',
+      '#/roditelj/podesavanja',
+      '#/roditelj/napredak',
+      '#/roditelj/backup',
+      '#/roditelj/o-igri',
+    ];
+    for (const hash of parent) expect(isParentRoute(parseRoute(hash)), hash).toBe(true);
+    for (const hash of ['#/', '#/staza/l1', '#/garaza', '#/roditelj/nepoznato']) {
+      expect(isParentRoute(parseRoute(hash)), hash).toBe(false);
+    }
+  });
+
+  it('PARENT_HOME_HASH is the parent menu', () => {
+    expect(parseRoute(PARENT_HOME_HASH)).toEqual({ name: 'parentHome' });
   });
 });

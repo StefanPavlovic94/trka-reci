@@ -1,15 +1,15 @@
 // Child home screen (PRD §3.1, architecture §10): Kiki in the garage, four track maps, parent gear.
 // No visible text: every control has an aria-label instead.
-import { navigate } from '../../app/router';
+import { PARENT_HOME_HASH, navigate } from '../../app/router';
 import { useServices } from '../../app/services';
-import { progress, settings, wordCounts } from '../../app/state';
+import { parentSession, progress, settings, wordCounts } from '../../app/state';
 import { LEVELS } from '../../core/content/defaultContent';
 import type { Level } from '../../core/model';
 import { isPlayable } from '../../core/progress/progress';
 import { Car } from '../components/Car';
 import { GarageBackdrop } from '../components/GarageBackdrop';
-import { GearIcon } from '../components/icons';
 import { LevelMap } from '../components/LevelMap';
+import { ParentGate } from '../components/ParentGate';
 import { strings } from '../strings';
 import './HomeScreen.css';
 
@@ -39,6 +39,11 @@ function LevelCard({ level, locked }: { level: Level; locked: boolean }) {
   );
 }
 
+function openParentArea() {
+  parentSession.value = true;
+  navigate(PARENT_HOME_HASH);
+}
+
 export function HomeScreen() {
   const { carName, carNumber } = settings.value;
   const currentProgress = progress.value;
@@ -58,15 +63,8 @@ export function HomeScreen() {
           <Car state="idle" number={carNumber} name={carName} />
         </button>
       </div>
-      {/* Only shown for now; the hold-to-open parent gate comes in T-022. */}
-      <button
-        type="button"
-        class="home__gear"
-        data-testid="parent-gear"
-        aria-label={strings.home.parentGear}
-      >
-        <GearIcon />
-      </button>
+      {/* Hold 3 s + PIN (ADR-0006): opens the parent area. */}
+      <ParentGate class="home__gear" onUnlock={openParentArea} />
       <ul class="home__levels" aria-label={strings.home.levels}>
         {LEVELS.map((level) => (
           <li key={level.id} class="home__level">

@@ -4,7 +4,15 @@ import { DEFAULT_SETTINGS } from '../core/settings/settings';
 import { MemoryRepository } from '../storage/memoryRepository';
 import { seedDefaults } from '../storage/seed';
 import { SETTINGS_KEY, createSettingsStore } from '../storage/settingsStore';
-import { loadState, progress, refreshWordCounts, resetState, settings, wordCounts } from './state';
+import {
+  loadState,
+  parentSession,
+  progress,
+  refreshWordCounts,
+  resetState,
+  settings,
+  wordCounts,
+} from './state';
 
 afterEach(resetState);
 
@@ -40,6 +48,15 @@ describe('app state', () => {
     expect(settings.value).toEqual(DEFAULT_SETTINGS);
     expect(progress.value).toEqual(DEFAULT_PROGRESS);
     expect(wordCounts.value).toEqual({ l1: 6, l2: 6, l3: 8, l4: 5 });
+  });
+});
+
+describe('parentSession', () => {
+  it('starts closed and resetState closes it', () => {
+    expect(parentSession.value).toBe(false);
+    parentSession.value = true;
+    resetState();
+    expect(parentSession.value).toBe(false);
   });
 });
 

@@ -15,7 +15,6 @@ export const strings = {
     levels: 'Staze',
     level: (order: number) => `Staza ${order}`,
     levelLocked: (order: number) => `Staza ${order}, zaključana`,
-    parentGear: 'Roditeljski deo',
   },
   race: {
     /** Race screen (accessible label of the screen root). */
@@ -33,6 +32,28 @@ export const strings = {
      * with the thumb only). The only text on the race screen; it is not meant for the child.
      */
     micBanner: 'Mikrofon nije dostupan. Dodirnite palac kad dete pokuša.',
+  },
+  parentGate: {
+    /** The parent gear (home and race screen): hold for 3 s, then the PIN. */
+    gear: 'Roditeljski deo',
+  },
+  pin: {
+    title: 'Unesite PIN',
+    delete: 'Obriši',
+    cancel: 'Otkaži',
+    /** Accessible description of the entry dots. */
+    entered: (count: number, total: number) => `Uneto cifara: ${count} od ${total}`,
+  },
+  parent: {
+    title: 'Roditeljski deo',
+    menu: 'Meni roditelja',
+    levels: 'Nivoi i reči',
+    settings: 'Podešavanja',
+    progress: 'Napredak',
+    backup: 'Backup i uvoz',
+    about: 'O igri',
+    /** Leaves the parent area (ends the parent session). */
+    backToGame: 'Nazad na igru',
   },
   placeholder: {
     /** Temporary screens until the real ones exist. */

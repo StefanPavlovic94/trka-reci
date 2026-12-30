@@ -442,6 +442,53 @@ describe('RaceScreen', () => {
     );
   });
 
+  it('the parent gear (top right): hold 3 s + PIN stops the race and goes to #/ without a history entry', async () => {
+    const services = await seeded();
+    await renderRace(services);
+    toListening(services);
+    expect(services.recognizer.started).toBe(true);
+    const gear = screen.getByTestId('parent-gear');
+    expect(root().contains(gear)).toBe(true);
+    expect(gear.classList.contains('race__gear')).toBe(true);
+
+    // The hold is measured in real time (not the game clock).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(gear);
+      expect(screen.queryByTestId('pin-pad')).toBeNull();
+      fireEvent.pointerDown(gear, { button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      fireEvent.pointerUp(gear, { button: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.getByTestId('pin-pad')).toBeTruthy();
+    expect(services.recognizer.started).toBe(true); // the race goes on until the right PIN
+
+    const historyLength = window.history.length;
+    for (const d of '0000') fireEvent.click(screen.getByTestId(`pin-key-${d}`));
+    expect(window.location.hash).toBe('#/staza/l1');
+    for (const d of '1234') fireEvent.click(screen.getByTestId(`pin-key-${d}`));
+    expect(window.location.hash).toBe('#/');
+    expect(window.history.length).toBe(historyLength);
+    // Disposed right away, before the screen unmounts.
+    expect(services.recognizer.started).toBe(false);
+    expect(services.recognizer.onResult).toBeNull();
+    expect(services.clock.pendingCount).toBe(0);
+  });
+
+  it('the gear styles: top right, at least 64×64 px, above the finish layer', () => {
+    const rule = /\.race__gear\s*\{([^}]*)\}/.exec(raceCss)?.[1] ?? '';
+    expect(rule).toMatch(/position:\s*absolute/);
+    expect(rule).toMatch(/top:/);
+    expect(rule).toMatch(/right:/);
+    expect(rule).toMatch(/width:\s*var\(--touch-min\)/);
+    expect(rule).toMatch(/height:\s*var\(--touch-min\)/);
+    expect(rule).toMatch(/z-index:\s*4/);
+  });
+
   it('all graphics are inline SVG and there is no visible text (only the car number and the emoji)', async () => {
     const { container } = await renderRace(await seeded());
     expect(container.querySelectorAll('img, image, picture, canvas, video')).toHaveLength(0);

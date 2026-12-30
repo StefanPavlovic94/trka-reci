@@ -1,0 +1,64 @@
+/* Parent menu: plain list of big links (≥ 48 px) and the "back to the game" button. */
+.parent-home {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  color: var(--color-text);
+}
+
+.parent-home__title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.parent-home__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parent-home__item,
+.parent-home__back {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--touch-min-parent);
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 1.125rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.parent-home__item {
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.parent-home__back {
+  justify-content: center;
+  margin-top: auto;
+  background: var(--color-focus);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.parent-home__item:focus-visible,
+.parent-home__back:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
