@@ -1,0 +1,119 @@
+/* PIN overlay: covers the whole screen (and blocks touches below it), centered keypad. */
+.pin-pad {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  background: rgba(38, 50, 56, 0.75);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.pin-pad__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 320px);
+  max-height: 100%;
+  overflow: auto;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  color: var(--color-text);
+}
+
+.pin-pad__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.pin-pad__dots {
+  display: flex;
+  gap: 14px;
+  min-height: 20px;
+  align-items: center;
+}
+
+.pin-pad__dot {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #607d8b;
+  border-radius: 50%;
+}
+
+.pin-pad__dot--on {
+  background: #37474f;
+  border-color: #37474f;
+}
+
+/* Wrong PIN: a short, gentle shake (no error text, no red). */
+.pin-pad__dots--shake {
+  animation: pin-pad-shake 400ms ease-in-out;
+}
+
+@keyframes pin-pad-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-pad__dots--shake {
+    animation: none;
+  }
+}
+
+.pin-pad__keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+
+.pin-pad__key {
+  min-width: var(--touch-min-parent);
+  min-height: 56px;
+  border: 0;
+  border-radius: 14px;
+  background: #eceff1;
+  color: var(--color-text);
+  font-size: 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pin-pad__key:active {
+  background: #cfd8dc;
+}
+
+.pin-pad__key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pin-pad__key:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.pin-pad__key--text {
+  font-size: 1rem;
+}

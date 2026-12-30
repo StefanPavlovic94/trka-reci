@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { App } from './App';
 import { navigate } from './router';
+import { parentSession, resetState } from './state';
 import { withServices } from './testServices';
 
 async function goTo(hash: string) {
@@ -15,7 +16,10 @@ beforeEach(() => {
   window.history.replaceState(null, '', '#/');
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetState();
+});
 
 describe('App', () => {
   it('renders the home screen inside the app shell on #/', () => {
@@ -26,17 +30,105 @@ describe('App', () => {
     expect(screen.getByTestId('home-screen')).toBeTruthy();
   });
 
-  it.each([
-    ['#/garaza', 'garage'],
-    ['#/roditelj', 'parentHome'],
-    ['#/roditelj/nivoi/l2', 'parentLevelWords'],
-    ['#/roditelj/o-igri', 'parentAbout'],
-  ])('maps %s to a placeholder screen for %s', async (hash, name) => {
+  it('maps #/garaza to a placeholder screen whose back arrow goes home', async () => {
     render(withServices(<App />));
-    await goTo(hash);
-    expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe(name);
-    expect(screen.getByTestId(`placeholder-${name}`)).toBeTruthy();
+    await goTo('#/garaza');
+    expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('garage');
+    expect(screen.getByTestId('placeholder-garage')).toBeTruthy();
     expect(screen.queryByTestId('home-screen')).toBeNull();
+  });
+
+  describe('parent routes', () => {
+    it.each([
+      '#/roditelj',
+      '#/roditelj/nivoi',
+      '#/roditelj/nivoi/l2',
+      '#/roditelj/nivoi/l2/nova',
+      '#/roditelj/rec/w1',
+      '#/roditelj/podesavanja',
+      '#/roditelj/napredak',
+      '#/roditelj/backup',
+      '#/roditelj/o-igri',
+    ])('without the parent session %s redirects to #/', async (hash) => {
+      render(withServices(<App />));
+      await goTo(hash);
+      expect(window.location.hash).toBe('#/');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('home');
+      expect(screen.getByTestId('home-screen')).toBeTruthy();
+    });
+
+    it('a direct load of a parent route without the session shows home', async () => {
+      window.history.replaceState(null, '', '#/roditelj/podesavanja');
+      render(withServices(<App />));
+      await act(async () => {});
+      expect(window.location.hash).toBe('#/');
+      expect(screen.getByTestId('home-screen')).toBeTruthy();
+    });
+
+    it('moving between two guarded routes keeps redirecting', async () => {
+      render(withServices(<App />));
+      await goTo('#/roditelj/napredak');
+      expect(window.location.hash).toBe('#/');
+      await goTo('#/roditelj/backup');
+      expect(window.location.hash).toBe('#/');
+      expect(screen.getByTestId('home-screen')).toBeTruthy();
+    });
+
+    it('with the session #/roditelj shows the parent menu', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('parentHome');
+      expect(screen.getByTestId('parent-home')).toBeTruthy();
+    });
+
+    it.each([
+      ['#/roditelj/nivoi/l2', 'parentLevelWords'],
+      ['#/roditelj/o-igri', 'parentAbout'],
+    ])(
+      'with the session %s shows a placeholder whose back arrow goes to the menu',
+      async (hash, name) => {
+        render(withServices(<App />));
+        parentSession.value = true;
+        await goTo(hash);
+        expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe(name);
+        expect(screen.getByTestId(`placeholder-${name}`)).toBeTruthy();
+        await act(async () => {
+          fireEvent.click(screen.getByTestId('back'));
+          window.dispatchEvent(new Event('hashchange'));
+        });
+        expect(window.location.hash).toBe('#/roditelj');
+        expect(screen.getByTestId('parent-home')).toBeTruthy();
+        expect(parentSession.value).toBe(true);
+      },
+    );
+
+    it('"Nazad na igru" goes home and the parent routes are guarded again', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj');
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Nazad na igru' }));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/');
+      expect(screen.getByTestId('home-screen')).toBeTruthy();
+      expect(parentSession.value).toBe(false);
+      await goTo('#/roditelj');
+      expect(window.location.hash).toBe('#/');
+      expect(screen.getByTestId('home-screen')).toBeTruthy();
+    });
+
+    it('leaving the parent area for a child route (e.g. back gesture) ends the session', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj');
+      await goTo('#/');
+      expect(parentSession.value).toBe(false);
+      await goTo('#/roditelj');
+      expect(window.location.hash).toBe('#/');
+      expect(screen.getByTestId('home-screen')).toBeTruthy();
+    });
   });
 
   it('renders the race screen on #/staza/l1', async () => {

@@ -29,6 +29,12 @@ export const progress = signal<Progress>(defaultProgress());
 /** Number of words per level; a level without words is shown locked and cannot be started. */
 export const wordCounts = signal<WordCounts>(defaultWordCounts());
 
+/**
+ * True after the parent passed the gate (hold + PIN). Memory only (ADR-0006): a reload, "Nazad na
+ * igru" or leaving the parent area for a child route clears it. Every `#/roditelj*` route needs it.
+ */
+export const parentSession = signal(false);
+
 /** Re-reads the number of words per level (after the parent adds/deletes words, an import…). */
 export async function refreshWordCounts(repo: Repository): Promise<void> {
   const counts = await Promise.all(
@@ -52,4 +58,5 @@ export function resetState(): void {
   settings.value = defaultSettings();
   progress.value = defaultProgress();
   wordCounts.value = defaultWordCounts();
+  parentSession.value = false;
 }

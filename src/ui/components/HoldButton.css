@@ -1,0 +1,9 @@
+/* Hold-to-activate button: no text selection, no callout and no browser gesture during the hold. */
+.hold-button {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* A pan/zoom gesture would cancel the pointer (pointercancel) in the middle of the hold. */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}

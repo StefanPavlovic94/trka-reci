@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { progress, resetState, settings, wordCounts } from '../../app/state';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { parentSession, progress, resetState, settings, wordCounts } from '../../app/state';
 import { createTestServices, withServices } from '../../app/testServices';
 import { HomeScreen } from './HomeScreen';
 
@@ -102,11 +102,33 @@ describe('HomeScreen', () => {
     expect(screen.getByTestId('garage-backdrop')).toBeTruthy();
   });
 
-  it('shows the parent gear, which does nothing on tap for now', () => {
-    render(withServices(<HomeScreen />));
-    const gear = screen.getByTestId('parent-gear');
-    fireEvent.click(gear);
-    expect(window.location.hash).toBe('#/');
+  it('a tap on the parent gear does nothing; hold 3 s + PIN opens the parent area', () => {
+    vi.useFakeTimers();
+    try {
+      render(withServices(<HomeScreen />));
+      const gear = screen.getByTestId('parent-gear');
+      fireEvent.click(gear);
+      expect(screen.queryByTestId('pin-pad')).toBeNull();
+      expect(window.location.hash).toBe('#/');
+
+      fireEvent.pointerDown(gear, { button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      fireEvent.pointerUp(gear, { button: 0 });
+      expect(screen.getByTestId('pin-pad')).toBeTruthy();
+
+      for (const d of '0000') fireEvent.click(screen.getByTestId(`pin-key-${d}`));
+      expect(parentSession.value).toBe(false);
+      expect(window.location.hash).toBe('#/');
+
+      for (const d of '1234') fireEvent.click(screen.getByTestId(`pin-key-${d}`));
+      expect(parentSession.value).toBe(true);
+      expect(window.location.hash).toBe('#/roditelj');
+      expect(screen.queryByTestId('pin-pad')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('every interactive element has a Serbian aria-label', () => {

@@ -23,7 +23,27 @@ export type RouteName = Route['name'];
 /** Canonical hash of the home screen. */
 export const HOME_HASH = '#/';
 
+/** Hash of the parent menu (ParentHome). */
+export const PARENT_HOME_HASH = '#/roditelj';
+
 const HOME: Route = { name: 'home' };
+
+const PARENT_ROUTE_NAMES: ReadonlySet<RouteName> = new Set<RouteName>([
+  'parentHome',
+  'parentLevels',
+  'parentLevelWords',
+  'wordNew',
+  'wordEdit',
+  'parentSettings',
+  'parentProgress',
+  'parentBackup',
+  'parentAbout',
+]);
+
+/** True for every `#/roditelj*` route (they need the parent session, architecture §10). */
+export function isParentRoute(route: Route): boolean {
+  return PARENT_ROUTE_NAMES.has(route.name);
+}
 
 const PARENT_PAGES: Readonly<Record<string, Route>> = {
   podesavanja: { name: 'parentSettings' },
