@@ -175,6 +175,60 @@ export const strings = {
     pinMismatch: 'Dva unosa PIN-a se ne poklapaju. PIN nije promenjen.',
     pinChanged: 'PIN je promenjen.',
   },
+  parentAbout: {
+    /** AboutScreen (#/roditelj/o-igri): a short guide for the parent. */
+    title: 'O igri',
+    /** Mandatory sentence (PRD §1): must stand on this screen word for word. */
+    notice: 'Igra je dodatak vežbama, ne zamena za logopeda.',
+    noticeMore:
+      'Ako vas brine kako dete govori, posavetujte se sa logopedom. Igra pomaže da dete rado pokušava da govori kod kuće.',
+    /** Sections of the guide, in display order (`carName` from the settings, `defaultPin` from ADR-0006). */
+    sections: (carName: string, defaultPin: string) => [
+      {
+        id: 'play',
+        title: 'Kako se igra',
+        paragraphs: [
+          `Dete dodirne stazu na početnom ekranu. Iznad auta ${carName} pojavi se oblačić sa slikom reči, ${carName} izgovori reč i onda sluša (farovi svetle).`,
+          `Kad dete ponovi reč, ${carName} vozi do sledeće zastavice. Posle pet zastavica prolazi kroz cilj, dete dobija pehar i nagradu za garažu, a otključava se sledeća staza.`,
+          'Igra nagrađuje pokušaj, ne savršen izgovor. Ako reč ne uspe, auto je ponovi; posle nekoliko pokušaja (broj se menja u Podešavanjima) polako je ponovi i ipak krene dalje, bez ikakvog znaka greške. Dodir na oblačić ponovo pušta reč.',
+          'Igrajte zajedno: dete ne čita, a igra računa na roditelja pored njega.',
+        ],
+      },
+      {
+        id: 'thumb',
+        title: 'Roditeljska potvrda (palac)',
+        paragraphs: [
+          'U donjem levom uglu staze je poluprozirno dugme sa palcem. Dodirnite ga kad dete pokuša da izgovori reč, a prepoznavanje ne razume njegov izgovor: pokušaj se računa kao uspeh i auto kreće.',
+          'Palac je glavni način igre za decu čiji izgovor prepoznavanje još ne razume. Koristite ga slobodno, uvek kad dete pokuša. Ako mikrofon nije dostupan, odbijen je ili je isključen u Podešavanjima, auto kreće samo na palac.',
+        ],
+      },
+      {
+        id: 'recording',
+        title: 'Snimanje vašeg glasa',
+        paragraphs: [
+          `U delu Nivoi i reči otvorite reč, pritisnite Snimi, izgovorite reč i pritisnite Stop (snimak traje najviše 10 sekundi), pa Sačuvaj. ${carName} tada pušta vaš snimak umesto sintetizovanog glasa, a poslednji put ga pušta sporije.`,
+          'Ako sintetizovani glas na ovom uređaju ne zvuči dobro (na primer nema srpskog glasa ili reč zvuči strano), preporučujemo da snimite svoj glas za reči koje dete vežba. Poznat glas detetu je i najprijatniji.',
+        ],
+      },
+      {
+        id: 'gate',
+        title: 'Roditeljski deo i PIN',
+        paragraphs: [
+          `U roditeljski deo se ulazi, a sa staze izlazi, ovako: držite zupčanik u gornjem desnom uglu 3 sekunde, pa unesite PIN (podrazumevani je ${defaultPin}, menja se u Podešavanjima). Kratak dodir ne radi ništa, pa dete ne može slučajno da uđe ili prekine vožnju.`,
+          'Kapija štiti od slučajnog ulaska deteta; nije bezbednosna zaštita podataka.',
+          `Ako zaboravite PIN, obrišite podatke ovog sajta u podešavanjima browsera. PIN se vraća na ${defaultPin}, ali se brišu i sve reči, slike, snimci, statistika i podešavanja.`,
+        ],
+      },
+      {
+        id: 'privacy',
+        title: 'Privatnost',
+        paragraphs: [
+          'Sve ostaje na ovom uređaju: reči, slike, snimci vašeg glasa, ime deteta i statistika čuvaju se samo u ovom browseru. Igra nema server, nalog, analitiku ni reklame i nikome ne šalje vaše podatke.',
+          'Izuzetak je prepoznavanje govora: za njega igra koristi ugrađeni servis browsera (na Chrome-u je to Google-ov servis za prepoznavanje govora), pa prepoznavanje radi samo uz internet. Bez interneta igra radi dalje uz palac.',
+        ],
+      },
+    ],
+  },
   placeholder: {
     /** Temporary screens until the real ones exist. */
     screen: 'Ekran u izradi',

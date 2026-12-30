@@ -99,23 +99,21 @@ describe('App', () => {
       expect(parentSession.value).toBe(true);
     });
 
-    it.each([['#/roditelj/o-igri', 'parentAbout']])(
-      'with the session %s shows a placeholder whose back arrow goes to the menu',
-      async (hash, name) => {
-        render(withServices(<App />));
-        parentSession.value = true;
-        await goTo(hash);
-        expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe(name);
-        expect(screen.getByTestId(`placeholder-${name}`)).toBeTruthy();
-        await act(async () => {
-          fireEvent.click(screen.getByTestId('back'));
-          window.dispatchEvent(new Event('hashchange'));
-        });
-        expect(window.location.hash).toBe('#/roditelj');
-        expect(screen.getByTestId('parent-home')).toBeTruthy();
-        expect(parentSession.value).toBe(true);
-      },
-    );
+    it('with the session #/roditelj/o-igri shows "O igri"; the back arrow goes to the menu', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj/o-igri');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('parentAbout');
+      expect(screen.getByTestId('parent-about')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('O igri');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('back'));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/roditelj');
+      expect(screen.getByTestId('parent-home')).toBeTruthy();
+      expect(parentSession.value).toBe(true);
+    });
 
     it('with the session #/roditelj/nivoi shows the levels and #/roditelj/nivoi/l2 the words', async () => {
       render(withServices(<App />));
