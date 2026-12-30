@@ -850,6 +850,12 @@ Hash router (`#/...`, ADR-0002). Rute:
   `ParentGate` odmah traži novi PIN, a staza pri sledećem ulasku koristi osetljivost, pokušaje, mikrofon i imena
   (`RaceScreen` čita `settings` pri ulasku). Čiste pomoćne funkcije (`parseCarNumber`, `validateCarName`,
   `validateChildName`, `applyDraft`, `validatePinChange`) su u `ui/screens/parent/settingsForm.ts`.
+- **AboutScreen** (`ui/screens/parent/AboutScreen.tsx`, `data-testid="parent-about"`, T-028): strelica nazad →
+  `#/roditelj`. Statičan tekst iz `strings.parentAbout`: istaknuta obavezna rečenica "Igra je dodatak vežbama, ne zamena
+  za logopeda." (PRD §1) i odeljci `<section aria-labelledby>` sa `<h2>`: Kako se igra, Roditeljska potvrda (palac),
+  Snimanje vašeg glasa (uz preporuku da roditelj snimi glas kad sinteza ne zvuči dobro), Roditeljski deo i PIN (kapija i
+  zaboravljen PIN po ADR-0006) i Privatnost (sve na uređaju; prepoznavanje koristi servis browsera). Tekst koristi
+  trenutno ime auta iz `settings`. Guard je isti kao za sve `#/roditelj*` rute.
 - **WordImage** (`ui/components/WordImage.tsx`, T-025): `{ image: WordImage, blob?, emojiClass?, photoClass?, testId? }`.
   Emoji → `<span aria-hidden>`; `media` → čita `MediaRecord` iz `AppServices.repo` i prikazuje `<img alt="">` preko
   object URL-a; `blob` (nesačuvana slika editora) ima prednost nad sačuvanom. URL se oslobađa (`revokeObjectURL`) pri
