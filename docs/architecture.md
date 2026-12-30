@@ -836,6 +836,11 @@ Hash router (`#/...`, ADR-0002). Rute:
   **realnog** vremena (ne `timeScale` — tekst mora da se pročita) ili dodirom i ne vraća se tokom iste vožnje
   (`micNotice` ostaje `true`). Sa `micEnabled=false` staza je od početka `confirmOnly` (faza `waitingConfirm`, bez
   tajmera), recognizer se ne startuje i traka se ne prikazuje.
+- **Neuspeli pokušaji** (T-021): tok je ceo u reduceru (pravila 5–7, 10); UI nema poseban prikaz za njega.
+  `data-attempt` raste 1 → `maxAttempts` i vraća se na 1 za sledeću zastavicu; u `speakingFinal` Kiki "priča"
+  (`talking`) sporijim govorom (`slow`), pa u `advancing` vozi uz `engineSoft`. Fallback nema konfete, pohvalu ni
+  statistiku uspeha, i nigde se ne prikazuje znak greške (crveni X, tekst greške, `error` klasa, `role="alert"`) —
+  to proverava `e2e/race-fallback.spec.ts` (PRD §8).
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
 
@@ -959,13 +964,13 @@ Init script (`page.addInitScript`) pre učitavanja aplikacije:
 - `window.__TRKA_E2E__ = { timeScale: 0.05 }`.
 - Zamenjuje `window.SpeechRecognition` i `window.webkitSpeechRecognition` klasom `FakeSpeechRecognition`
   (implementira `start/stop/abort`, `onresult/onerror/onend`, `continuous`, `interimResults`, `maxAlternatives`, `lang`).
-  Kontroler: `window.__fakeSpeech = { say(text | string[], { final = true }), error(code), listening: boolean, startCount, lang, spoken }`
+  Kontroler: `window.__fakeSpeech = { say(text | string[], { final = true }), error(code), listening: boolean, startCount, lang, spoken, rates }`
   — `say` emituje `SpeechRecognitionEvent`-oliki objekat (`results[i][j].transcript`, `isFinal`, `resultIndex`)
   svim startovanim instancama i vraća njihov broj (0 ako niko ne sluša); `error(code)` emituje `onerror` pa `onend`.
   Kao u Chrome-u: `continuous` sesija gomila rezultate (interim se zamenjuje sledećim), `stop()`/`abort()` šalju
   `onend`, ponovni `start()` startovane instance baca `InvalidStateError`.
 - Zamenjuje `window.speechSynthesis` (`Object.defineProperty`) lažnim objektom: `speak(u)` zabeleži `u.text` u
-  `__fakeSpeech.spoken`, posle 20 ms pozove `u.onend` (red čekanja, jedan po jedan); `getVoices()` vraća jedan
+  `__fakeSpeech.spoken` i `u.rate` u `__fakeSpeech.rates` (paralelni nizovi; sporo ponavljanje = `SLOW_RATE`), posle 20 ms pozove `u.onend` (red čekanja, jedan po jedan); `getVoices()` vraća jedan
   `sr-RS` glas; `cancel()` šalje `onerror({ error: 'interrupted' })` neizgovorenim. Menja i
   `window.SpeechSynthesisUtterance`, jer pravi `utterance.voice` odbija glas koji nije nativni.
 - Opcija `{ micDenied: true }`: `start()` emituje `onerror({ error: 'not-allowed' })`, a

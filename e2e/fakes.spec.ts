@@ -199,6 +199,20 @@ test.describe('fake speech synthesis', () => {
     });
   });
 
+  test('speak(u) records u.rate in rates, parallel to spoken', async ({ page }) => {
+    const outcome = await page.evaluate(() => {
+      const normal = new SpeechSynthesisUtterance('auto');
+      normal.rate = 0.9;
+      const slow = new SpeechSynthesisUtterance('auto');
+      slow.rate = 0.6;
+      speechSynthesis.speak(normal);
+      speechSynthesis.speak(slow);
+      const fake = (window as unknown as FakeWindow).__fakeSpeech;
+      return { spoken: [...fake.spoken], rates: [...fake.rates] };
+    });
+    expect(outcome).toEqual({ spoken: ['auto', 'auto'], rates: [0.9, 0.6] });
+  });
+
   test('utterances are spoken in order and cancel() interrupts the pending ones', async ({
     page,
   }) => {

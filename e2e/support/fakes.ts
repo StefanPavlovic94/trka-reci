@@ -37,6 +37,8 @@ export interface FakeSpeechController {
   readonly lang: string | null;
   /** Texts passed to `speechSynthesis.speak`, in call order. */
   readonly spoken: string[];
+  /** `utterance.rate` of each `speechSynthesis.speak` call, parallel to `spoken`. */
+  readonly rates: number[];
 }
 
 export interface TrkaE2EConfig {
@@ -85,7 +87,12 @@ export function fakeSpeechInitScript(options: FakeSpeechOptions = {}): void {
   // ---- Speech recognition ----------------------------------------------------------------------
 
   const active = new Set<any>();
-  const state = { startCount: 0, lang: null as string | null, spoken: [] as string[] };
+  const state = {
+    startCount: 0,
+    lang: null as string | null,
+    spoken: [] as string[],
+    rates: [] as number[],
+  };
 
   class FakeSpeechRecognition extends EventTarget {
     lang = '';
@@ -242,6 +249,7 @@ export function fakeSpeechInitScript(options: FakeSpeechOptions = {}): void {
 
     speak(u: any): void {
       state.spoken.push(String(u?.text ?? ''));
+      state.rates.push(Number(u?.rate ?? 1));
       queue.push(u);
       if (!current) playNext();
     }
@@ -313,6 +321,9 @@ export function fakeSpeechInitScript(options: FakeSpeechOptions = {}): void {
     },
     get spoken() {
       return state.spoken;
+    },
+    get rates() {
+      return state.rates;
     },
   };
 
