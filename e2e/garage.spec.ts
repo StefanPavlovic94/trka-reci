@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEFAULT_WORDS } from '../src/core/content/defaultContent';
 import { stretchForTts } from '../src/core/text/normalize';
-import { installFakes, playWholeRace, startLevel } from './support/helpers';
+import { installFakes, playWholeRace, startLevel, storedGarage } from './support/helpers';
 
 /**
  * Garage (T-031, PRD §3.3, architecture §9.3, §10): the child picks the stripe, sticker and horn of
@@ -117,6 +117,15 @@ test('after two races: pick decorations, keep them after a reload and see them o
   // Final choice: no stripe, the star.
   await page.getByTestId('garage-item-no-stripe').click();
   await expect(garageCar(page).getByTestId('car-stripe')).toHaveCount(0);
+  // The screen updates at once and saves in the background: the choice is in IndexedDB before the reload.
+  await expect
+    .poll(() => storedGarage(page))
+    .toEqual({
+      earnedRewardIds: ['stripe-yellow', 'sticker-star'],
+      stripe: null,
+      sticker: 'sticker-star',
+      horn: 'horn-basic',
+    });
 
   await page.reload();
   await expect(page.getByTestId('garage-screen')).toBeVisible();
