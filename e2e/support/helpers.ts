@@ -102,3 +102,23 @@ export async function playWholeRace(
   }
   await expect(page.getByTestId('race-screen')).toHaveAttribute('data-phase', 'finished');
 }
+
+/** The garage saved in IndexedDB (`meta` store, key `garage`). */
+export function storedGarage(page: Page): Promise<unknown> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('trka-reci');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const req = db.transaction('meta', 'readonly').objectStore('meta').get('garage');
+          req.onsuccess = () => {
+            db.close();
+            resolve(req.result);
+          };
+          req.onerror = () => reject(req.error);
+        };
+      }),
+  );
+}

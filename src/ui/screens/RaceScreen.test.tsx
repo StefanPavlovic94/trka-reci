@@ -81,6 +81,20 @@ describe('RaceScreen', () => {
     expect(screen.getByTestId('race-car').getAttribute('data-position')).toBe('0');
   });
 
+  it('Kiki wears the stripe and sticker selected in the garage', async () => {
+    garage.value = {
+      earnedRewardIds: ['stripe-yellow', 'sticker-star'],
+      stripe: null,
+      sticker: 'sticker-star',
+      horn: 'horn-basic',
+    };
+    const services = await seeded();
+    await renderRace(services);
+    const car = screen.getByTestId('race-car');
+    expect(car.querySelector('[data-testid="car-stripe"]')).toBeNull();
+    expect(screen.getByTestId('car').getAttribute('data-sticker')).toBe('star');
+  });
+
   it('starts the race on entry: root attributes, talking car and the word bubble', async () => {
     const services = await seeded({ synth: new FakeSynth({ autoResolve: false }) });
     await renderRace(services);

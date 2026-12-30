@@ -31,11 +31,11 @@ describe('App', () => {
     expect(screen.getByTestId('home-screen')).toBeTruthy();
   });
 
-  it('maps #/garaza to a placeholder screen whose back arrow goes home', async () => {
+  it('maps #/garaza to the garage screen', async () => {
     render(withServices(<App />));
     await goTo('#/garaza');
     expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('garage');
-    expect(screen.getByTestId('placeholder-garage')).toBeTruthy();
+    expect(screen.getByTestId('garage-screen')).toBeTruthy();
     expect(screen.queryByTestId('home-screen')).toBeNull();
   });
 
@@ -226,7 +226,7 @@ describe('App', () => {
       fireEvent.click(screen.getByTestId('home-car'));
       window.dispatchEvent(new Event('hashchange'));
     });
-    expect(screen.getByTestId('placeholder-garage')).toBeTruthy();
+    expect(screen.getByTestId('garage-screen')).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByTestId('back'));
       window.dispatchEvent(new Event('hashchange'));
@@ -248,6 +248,6 @@ describe('App', () => {
     await act(async () => navigate('#/garaza', { replace: true }));
     expect(window.location.hash).toBe('#/garaza');
     expect(window.history.length).toBe(before);
-    expect(screen.getByTestId('placeholder-garage')).toBeTruthy();
+    expect(screen.getByTestId('garage-screen')).toBeTruthy();
   });
 });

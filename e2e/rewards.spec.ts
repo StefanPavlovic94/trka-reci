@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DEFAULT_WORDS } from '../src/core/content/defaultContent';
 import { stretchForTts } from '../src/core/text/normalize';
-import { installFakes, playWholeRace, startLevel } from './support/helpers';
+import { installFakes, playWholeRace, startLevel, storedGarage } from './support/helpers';
 
 /**
  * Rewards (T-029, architecture §9.3, ADR-0005): every finished race grants the next reward of the
@@ -14,26 +14,6 @@ const L1_WORDS = DEFAULT_WORDS.filter((w) => w.levelId === 'l1').map((w) => ({
 }));
 
 const YELLOW = '#FFD600';
-
-/** The garage saved in IndexedDB (`meta` store, key `garage`). */
-function storedGarage(page: Page): Promise<unknown> {
-  return page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const open = indexedDB.open('trka-reci');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const db = open.result;
-          const req = db.transaction('meta', 'readonly').objectStore('meta').get('garage');
-          req.onsuccess = () => {
-            db.close();
-            resolve(req.result);
-          };
-          req.onerror = () => reject(req.error);
-        };
-      }),
-  );
-}
 
 async function finishL1(page: Page): Promise<void> {
   await startLevel(page, 'l1');

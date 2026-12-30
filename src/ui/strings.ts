@@ -40,6 +40,32 @@ export const strings = {
     /** A horn reward is a button: tapping it plays the horn. */
     horn: 'Nova truba',
   },
+  garage: {
+    screen: 'Garaža',
+    /** The big car in the garage; tapping it plays the selected horn. */
+    car: (carName: string) => `${carName}, zatrubi`,
+    stripes: 'Trake',
+    stickers: 'Nalepnice',
+    horns: 'Trube',
+    noStripe: 'Bez trake',
+    noSticker: 'Bez nalepnice',
+    basicHorn: 'Obična truba',
+    /** Accessible names of the reward tiles (by reward id); no visible text for the child. */
+    items: {
+      'stripe-yellow': 'Žuta traka',
+      'stripe-white': 'Bela traka',
+      'stripe-blue': 'Plava traka',
+      'stripe-green': 'Zelena traka',
+      'sticker-star': 'Zvezda',
+      'sticker-lightning': 'Munja',
+      'sticker-flame': 'Plamen',
+      'sticker-heart': 'Srce',
+      'sticker-number': 'Broj',
+      'horn-high': 'Visoka truba',
+      'horn-low': 'Duboka truba',
+      'horn-melody': 'Truba sa melodijom',
+    } as Record<string, string>,
+  },
   parentGate: {
     /** The parent gear (home and race screen): hold for 3 s, then the PIN. */
     gear: 'Roditeljski deo',

@@ -3,6 +3,7 @@ import '../ui/theme.css';
 import './app.css';
 import { HomeScreen } from '../ui/screens/HomeScreen';
 import { RaceScreen } from '../ui/screens/RaceScreen';
+import { GarageScreen } from '../ui/screens/GarageScreen';
 import { PlaceholderScreen } from '../ui/screens/PlaceholderScreen';
 import { ParentHome } from '../ui/screens/parent/ParentHome';
 import { LevelsScreen } from '../ui/screens/parent/LevelsScreen';
@@ -32,6 +33,8 @@ function screenFor(route: Route) {
     case 'race':
       // A new screen (and race) for every level.
       return <RaceScreen key={route.levelId} levelId={route.levelId} />;
+    case 'garage':
+      return <GarageScreen />;
     case 'parentHome':
       return <ParentHome />;
     case 'parentLevels':
@@ -49,8 +52,7 @@ function screenFor(route: Route) {
     case 'parentAbout':
       return <AboutScreen />;
     default:
-      // Parent screens not built yet (backup) go back to the parent menu; the garage
-      // (T-029/T-030) goes home.
+      // Parent screens not built yet (backup) go back to the parent menu.
       return (
         <PlaceholderScreen
           name={route.name}

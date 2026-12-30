@@ -1,0 +1,141 @@
+/* Garage: the car on top (left in landscape), tiles of the earned decorations below (right). */
+
+.garage {
+  --garage-tile: clamp(var(--touch-min), 18vmin, 96px);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding-bottom: var(--safe-bottom);
+  background: var(--color-bg);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.garage__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 42vh;
+  min-height: 42dvh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.garage__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.garage__car {
+  position: relative;
+  width: min(85vw, 460px);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  margin: 0 0 3vh;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.garage__car:active {
+  transform: scale(0.97);
+}
+
+.garage__back {
+  position: absolute;
+  top: calc(8px + var(--safe-top));
+  left: calc(8px + var(--safe-left));
+  z-index: 1;
+}
+
+.garage__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--gap) calc(var(--gap) + var(--safe-right)) var(--gap)
+    calc(var(--gap) + var(--safe-left));
+}
+
+.garage__group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.garage__cell {
+  display: flex;
+}
+
+.garage__tile {
+  box-sizing: border-box;
+  width: var(--garage-tile);
+  height: var(--garage-tile);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 10%;
+  border: 4px solid transparent;
+  border-radius: 22%;
+  background: var(--color-card-bg);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.garage__tile[data-selected='true'] {
+  border-color: #43a047;
+  box-shadow:
+    0 0 0 3px rgba(67, 160, 71, 0.35),
+    0 3px 8px rgba(0, 0, 0, 0.18);
+}
+
+.garage__tile:active {
+  transform: scale(0.94);
+}
+
+.garage__tile .icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.garage button:focus-visible {
+  outline: 4px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (orientation: landscape) {
+  .garage {
+    flex-direction: row;
+  }
+
+  .garage__stage {
+    flex: 1 1 55%;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .garage__car {
+    width: min(45vw, 60vh, 460px);
+  }
+
+  .garage__items {
+    flex: 1 1 45%;
+    justify-content: center;
+  }
+}
