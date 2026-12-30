@@ -2,12 +2,18 @@
 // prefixed class) in Serbian, continuous with interim results and 5 alternatives. The browser ends
 // sessions on its own (silence, service limits), so the adapter restarts them until `stop()` —
 // at most once per RESTART_INTERVAL_MS to avoid a tight loop.
+import { readTimeScale } from '../clock';
 import type { Clock, RecognizerError, SpeechRecognizer } from '../ports';
 
 export const RECOGNITION_LANG = 'sr-RS';
 export const MAX_ALTERNATIVES = 5;
 /** Minimum time between two `start()` calls of the browser recognition. */
 export const RESTART_INTERVAL_MS = 250;
+/**
+ * After `ignoreCurrent()`, a result that first appears within this time still belongs to what was
+ * playing (the recognizer reports speech a little late), so it is dropped too.
+ */
+export const IGNORE_GRACE_MS = 300;
 
 /** The subset of `SpeechRecognitionEvent` the adapter reads (lib.dom has no SpeechRecognition). */
 export interface RecognitionResultEvent {
@@ -42,6 +48,8 @@ export interface WebSpeechRecognizerDeps {
    * traži dozvolu"). `undefined` → no preflight.
    */
   requestMicrophone?: () => Promise<boolean>;
+  /** Grace period of `ignoreCurrent()` in real ms (e2e scales it with the game time). */
+  ignoreGraceMs?: number;
 }
 
 interface RecognitionWindow {
@@ -59,6 +67,7 @@ export function browserRecognizerDeps(
     Recognition: w?.SpeechRecognition ?? w?.webkitSpeechRecognition,
     clock,
     requestMicrophone: microphoneRequester(win),
+    ignoreGraceMs: IGNORE_GRACE_MS * readTimeScale(win as Window | undefined),
   };
 }
 
@@ -110,6 +119,7 @@ const FATAL_ERRORS: ReadonlySet<RecognizerError> = new Set(['not-allowed', 'netw
 
 export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): SpeechRecognizer {
   const { Recognition, clock, requestMicrophone } = deps;
+  const graceMs = deps.ignoreGraceMs ?? IGNORE_GRACE_MS;
   /** The microphone preflight succeeded (or there is none). */
   let micGranted = requestMicrophone === undefined;
   /** The preflight prompt is open: no session may start until it is answered. */
@@ -121,6 +131,12 @@ export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): Speech
   let running = false;
   let lastStartAt = Number.NEGATIVE_INFINITY;
   let restartTimer: number | null = null;
+  /** Results seen in the current browser session (index of the next new one). */
+  let seen = 0;
+  /** Results with a lower index are dropped (`ignoreCurrent`). */
+  let ignoreBelow = 0;
+  /** `ignoreCurrent()` time: new results first seen before `ignoredAt + IGNORE_GRACE_MS` are dropped. */
+  let ignoredAt = Number.NEGATIVE_INFINITY;
 
   const recognizer: SpeechRecognizer = {
     supported: Recognition !== undefined,
@@ -140,6 +156,11 @@ export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): Speech
       }
       // A session still ending after stop() restarts on its `end`; a pending restart runs as planned.
       if (!running && restartTimer === null) launch(Recognition);
+    },
+
+    ignoreCurrent(): void {
+      ignoreBelow = seen;
+      ignoredAt = clock.now();
     },
 
     stop(): void {
@@ -180,8 +201,13 @@ export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): Speech
     rec.interimResults = true;
     rec.maxAlternatives = MAX_ALTERNATIVES;
     rec.onresult = (event) => {
+      const count = event.results.length;
+      // New result indexes that appear during the grace period still belong to the ignored audio.
+      if (count > seen && clock.now() < ignoredAt + graceMs) ignoreBelow = count;
+      seen = Math.max(seen, count);
       if (!active) return;
-      const last = event.results[event.results.length - 1];
+      if (count - 1 < ignoreBelow) return;
+      const last = event.results[count - 1];
       if (!last) return;
       const alternatives = Array.from(last, (alternative) => alternative.transcript);
       recognizer.onResult?.(alternatives, last.isFinal);
@@ -198,6 +224,8 @@ export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): Speech
     };
     rec.onend = () => {
       running = false;
+      seen = 0;
+      ignoreBelow = 0;
       if (active) scheduleRestart(Ctor);
     };
     recognition = rec;

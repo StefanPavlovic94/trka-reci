@@ -306,7 +306,8 @@ describe('RaceScreen', () => {
     expect(services.synth.texts.length).toBe(spoken + 1);
     expect(services.synth.texts.at(-1)).toBe(word.text);
     expect(root().getAttribute('data-attempt')).toBe('1');
-    expect(services.recognizer.started).toBe(false); // stops listening while it speaks
+    // The microphone stays on; what it hears while the car speaks is ignored.
+    expect(services.recognizer.started).toBe(true);
     await flush();
     expect(phase()).toBe('gap');
   });

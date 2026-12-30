@@ -15,8 +15,8 @@ declare global {
 }
 
 /** The e2e time scale, or 1 when absent or invalid (not a finite number > 0). */
-export function readTimeScale(win: Window): number {
-  const scale = win.__TRKA_E2E__?.timeScale;
+export function readTimeScale(win: Window | undefined): number {
+  const scale = win?.__TRKA_E2E__?.timeScale;
   return typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : 1;
 }
 
