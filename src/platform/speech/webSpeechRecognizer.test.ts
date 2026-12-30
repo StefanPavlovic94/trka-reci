@@ -8,6 +8,7 @@ import {
   browserRecognizerDeps,
   createWebSpeechRecognizer,
   mapRecognitionError,
+  microphoneRequester,
   type RecognitionResultEvent,
 } from './webSpeechRecognizer';
 
@@ -447,5 +448,78 @@ describe('stop', () => {
     recognizer.start();
     expect(() => recognizer.stop()).not.toThrow();
     expect(consoleError).toHaveBeenCalled();
+  });
+});
+
+describe('microphone preflight (Android: one prompt instead of one per restarted session)', () => {
+  /** Fake getUserMedia whose prompt the test answers by hand. */
+  function mediaWindow() {
+    const stopped: number[] = [];
+    let answer: ((granted: boolean) => void) | null = null;
+    const getUserMedia = vi.fn(
+      () =>
+        new Promise<{ getTracks(): { stop(): void }[] }>((resolve, reject) => {
+          answer = (granted) =>
+            granted
+              ? resolve({ getTracks: () => [{ stop: () => stopped.push(1) }] })
+              : reject(new DOMException('denied', 'NotAllowedError'));
+        }),
+    );
+    const win = {
+      SpeechRecognition: FakeSpeechRecognition,
+      navigator: { mediaDevices: { getUserMedia } },
+    };
+    return { win, getUserMedia, stopped, answer: (granted: boolean) => answer?.(granted) };
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('asks once and starts no session until the prompt is answered', async () => {
+    const m = mediaWindow();
+    const recognizer = make(m.win);
+    recognizer.start();
+    recognizer.stop();
+    recognizer.start();
+    expect(m.getUserMedia).toHaveBeenCalledTimes(1);
+    expect(FakeSpeechRecognition.instances).toHaveLength(0);
+
+    m.answer(true);
+    await flush();
+    expect(only().startCalls).toBe(1);
+    expect(m.stopped).toEqual([1]); // the probe stream is released
+
+    // later restarts do not ask again
+    only().end();
+    clock.advance(RESTART_INTERVAL_MS);
+    recognizer.stop();
+    recognizer.start();
+    expect(m.getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it("denied: reports 'not-allowed' once and never starts a session", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const m = mediaWindow();
+    const recognizer = make(m.win);
+    recognizer.start();
+    m.answer(false);
+    await flush();
+    expect(errors).toEqual(['not-allowed']);
+    expect(FakeSpeechRecognition.instances).toHaveLength(0);
+  });
+
+  it('stop() before the answer: no session and no error after it', async () => {
+    const m = mediaWindow();
+    const recognizer = make(m.win);
+    recognizer.start();
+    recognizer.stop();
+    m.answer(false);
+    await flush();
+    expect(errors).toEqual([]);
+    expect(FakeSpeechRecognition.instances).toHaveLength(0);
+  });
+
+  it('no mediaDevices → no preflight', () => {
+    expect(microphoneRequester({ navigator: {} })).toBeUndefined();
+    expect(microphoneRequester(undefined)).toBeUndefined();
   });
 });
