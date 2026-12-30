@@ -35,7 +35,8 @@ export default defineConfig({
       exclude: ['src/core/**/*.test.ts', 'src/core/**/*.test.tsx'],
       reporter: ['text', 'html'],
       // Lines threshold for the pure game logic (architecture §13.1).
-      thresholds: { lines: 90 },
+      // Per-module thresholds required by individual tasks are listed as globs.
+      thresholds: { lines: 90, 'src/core/backup/**': { lines: 90 } },
     },
   },
 });
