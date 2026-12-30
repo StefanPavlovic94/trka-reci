@@ -115,6 +115,22 @@ describe('App', () => {
       expect(parentSession.value).toBe(true);
     });
 
+    it('with the session #/roditelj/backup shows "Backup i uvoz"; the back arrow goes to the menu', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj/backup');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('parentBackup');
+      expect(screen.getByTestId('parent-backup')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Backup i uvoz');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('back'));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/roditelj');
+      expect(screen.getByTestId('parent-home')).toBeTruthy();
+      expect(parentSession.value).toBe(true);
+    });
+
     it('with the session #/roditelj/napredak shows the progress; the back arrow goes to the menu', async () => {
       render(withServices(<App />));
       parentSession.value = true;
