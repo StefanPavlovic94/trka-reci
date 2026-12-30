@@ -2,6 +2,7 @@
 // onto a canvas no larger than MAX_IMAGE_SIZE px on its longer side and stored as JPEG, so IndexedDB
 // and backups stay small. Browser APIs are injected (`ImageResizeDeps`) so the scaling is tested with
 // a mock canvas; `browserImageResizeDeps()` uses createImageBitmap (or an <img> fallback) and <canvas>.
+import type { ImageResizer } from '../ports';
 
 /** Longer side of a stored picture, in px. */
 export const MAX_IMAGE_SIZE = 512;
@@ -132,4 +133,9 @@ export function browserImageResizeDeps(win: Window = window): ImageResizeDeps {
       return canvas;
     },
   };
+}
+
+/** `ImageResizer` port (AppServices.imageResizer) backed by `resizeImage`. */
+export function createImageResizer(deps?: ImageResizeDeps): ImageResizer {
+  return { resize: (file) => resizeImage(file, deps) };
 }

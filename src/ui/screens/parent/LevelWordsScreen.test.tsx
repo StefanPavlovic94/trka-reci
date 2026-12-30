@@ -25,8 +25,9 @@ afterEach(() => {
 const L2 = ['l2-ide', 'l2-stop', 'l2-gas', 'l2-bum', 'l2-auto', 'l2-ajde'];
 
 async function renderLevel(levelId: 'l1' | 'l2' | 'l3' | 'l4' = 'l2') {
-  render(withServices(<LevelWordsScreen levelId={levelId} />, services));
+  const view = render(withServices(<LevelWordsScreen levelId={levelId} />, services));
   await screen.findByRole('list');
+  return view;
 }
 
 const rowIds = () =>
@@ -73,6 +74,28 @@ describe('LevelWordsScreen', () => {
     const row = screen.getByTestId('word-row-l2-gas');
     expect(within(row).getByRole('img', { name: 'ima snimak' })).toBeTruthy();
     expect(row.textContent).toContain('🖼️');
+  });
+
+  it('shows the stored photo of a word (WordImage) and frees its URL when leaving', async () => {
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test/gas');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const blob = new Blob(['jpeg'], { type: 'image/jpeg' });
+    await services.repo.putMedia({
+      id: 'img-gas',
+      kind: 'image',
+      mimeType: 'image/jpeg',
+      blob,
+      createdAt: '2026-12-30T10:00:00.000Z',
+    });
+    const word = (await services.repo.getWord('l2-gas'))!;
+    await services.repo.saveWord({ ...word, image: { kind: 'media', mediaId: 'img-gas' } });
+    const view = await renderLevel();
+    const row = screen.getByTestId('word-row-l2-gas');
+    await waitFor(() => expect(within(row).getByTestId('word-image').tagName).toBe('IMG'));
+    expect(within(row).getByTestId('word-image').getAttribute('src')).toBe('blob:test/gas');
+    expect(create).toHaveBeenCalledWith(blob);
+    view.unmount();
+    expect(revoke).toHaveBeenCalledWith('blob:test/gas');
   });
 
   it('a row links to the word editor', async () => {

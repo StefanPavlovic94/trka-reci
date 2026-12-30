@@ -2,7 +2,14 @@
 // store, clock, speech, audio…) are created only in main.tsx and reach screens through this context.
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { ClipPlayer, Clock, Sfx, SpeechRecognizer, SpeechSynth } from '../platform/ports';
+import type {
+  ClipPlayer,
+  Clock,
+  ImageResizer,
+  Sfx,
+  SpeechRecognizer,
+  SpeechSynth,
+} from '../platform/ports';
 import type { Repository } from '../storage/repository';
 import type { SettingsStore } from '../storage/settingsStore';
 
@@ -24,6 +31,8 @@ export interface AppServices {
   recognizer: SpeechRecognizer;
   /** Generated sound effects (Web Audio); `unlock()` on the first gesture. */
   sfx: Sfx;
+  /** Shrinks a word's picture from a file or the camera to a ≤ 512 px JPEG (canvas). */
+  imageResizer: ImageResizer;
 }
 
 /** Services backed by browser APIs (as opposed to storage), passed to `bootstrap` by main.tsx. */

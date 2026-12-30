@@ -10,6 +10,7 @@ import {
 import { browserClipPlayerDeps, createClipPlayer } from './platform/audio/clipPlayer';
 import { createSfx } from './platform/audio/sfx';
 import { BrowserClock } from './platform/clock';
+import { createImageResizer } from './platform/media/imageResize';
 import { browserSpeechDeps, createSpeechSynth } from './platform/speech/speechSynth';
 import {
   browserRecognizerDeps,
@@ -35,6 +36,7 @@ async function start(root: HTMLElement) {
       clipPlayer: createClipPlayer(browserClipPlayerDeps()),
       recognizer: createWebSpeechRecognizer(browserRecognizerDeps(clock)),
       sfx,
+      imageResizer: createImageResizer(),
     },
   });
   render(

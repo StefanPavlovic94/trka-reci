@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   browserImageResizeDeps,
+  createImageResizer,
   IMAGE_MIME_TYPE,
   JPEG_QUALITY,
   MAX_IMAGE_SIZE,
@@ -185,5 +186,14 @@ describe('browserImageResizeDeps', () => {
       width: 512,
       height: 256,
     });
+  });
+});
+
+describe('createImageResizer', () => {
+  it('resizes through the given dependencies', async () => {
+    const { deps, canvases } = mockDeps({ width: 2000, height: 1000 });
+    const out = await createImageResizer(deps).resize(new Blob(['x']));
+    expect(out.type).toBe('image/jpeg');
+    expect(canvases[0]).toMatchObject({ width: 512, height: 256 });
   });
 });

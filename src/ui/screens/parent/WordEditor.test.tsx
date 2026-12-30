@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { parentSession, resetState, wordCounts } from '../../../app/state';
 import { createTestServices, withServices, type TestServices } from '../../../app/testServices';
@@ -348,6 +348,242 @@ describe('WordEditor: an existing word', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(withServices(<WordEditor wordId="l3-pas" />, services));
     expect((await screen.findByRole('alert')).textContent).toBe('Reč nije moguće učitati.');
+  });
+});
+
+describe('WordEditor: a picture from a file or the camera', () => {
+  let revoke: MockInstance<typeof URL.revokeObjectURL>;
+  let urls: string[];
+
+  beforeEach(() => {
+    urls = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      urls.push(`blob:test/${urls.length + 1}`);
+      return urls.at(-1)!;
+    });
+    revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  });
+
+  const png = () => new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
+
+  /** Chooses `file` in the file input labelled `label` ("Izaberi sliku" or "Slikaj"). */
+  async function choose(label: 'Izaberi sliku' | 'Slikaj', file: Blob = png()) {
+    const el = input(label);
+    Object.defineProperty(el, 'files', { value: [file], configurable: true });
+    await act(async () => {
+      fireEvent.change(el);
+    });
+    return file;
+  }
+
+  const picture = () => screen.getByTestId('word-picture');
+  const media = async () => (await services.repo.exportAll()).media;
+
+  async function storedPhoto(wordId: string, mediaId: string) {
+    const word = (await services.repo.getWord(wordId))!;
+    await services.repo.putMedia({
+      id: mediaId,
+      kind: 'image',
+      mimeType: 'image/jpeg',
+      blob: new Blob(['old'], { type: 'image/jpeg' }),
+      createdAt: '2026-12-29T10:00:00.000Z',
+    });
+    await services.repo.saveWord({ ...word, image: { kind: 'media', mediaId } });
+  }
+
+  it('offers "Izaberi sliku" (any image) and "Slikaj" (the camera) as file inputs', async () => {
+    await renderEditor({ levelId: 'l3' });
+    const file = input('Izaberi sliku');
+    const camera = input('Slikaj');
+    expect(file.type).toBe('file');
+    expect(file.accept).toBe('image/*');
+    expect(file.hasAttribute('capture')).toBe(false);
+    expect(camera.type).toBe('file');
+    expect(camera.accept).toBe('image/*');
+    expect(camera.getAttribute('capture')).toBe('environment');
+    // Nothing to restore while the picture is an emoji.
+    expect(screen.queryByRole('button', { name: 'Vrati emoji' })).toBeNull();
+    expect(editorCss).toMatch(/\.word-editor__file-input\s*\{[^}]*position:\s*absolute/);
+  });
+
+  it('a chosen file is shrunk, previewed and saved as a MediaRecord of a new word', async () => {
+    await renderEditor({ levelId: 'l3' });
+    type('Tekst reči', 'kamion');
+    const file = await choose('Izaberi sliku');
+    expect(services.imageResizer.files).toEqual([file]);
+    const resized = services.imageResizer.results[0];
+
+    expect(picture().getAttribute('data-image-kind')).toBe('media');
+    await waitFor(() => expect(within(picture()).getByRole('presentation').tagName).toBe('IMG'));
+    expect(within(picture()).getByTestId('word-picture-image').getAttribute('src')).toBe(urls[0]);
+    expect(screen.getByRole('button', { name: 'Vrati emoji' })).toBeTruthy();
+    // Nothing is written before Sačuvaj.
+    expect(await media()).toEqual([]);
+
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    const saved = await lastWord('l3');
+    expect(saved.text).toBe('kamion');
+    expect(saved.image).toEqual({ kind: 'media', mediaId: expect.stringMatching(UUID) });
+    const id = saved.image.kind === 'media' ? saved.image.mediaId : '';
+    expect(await services.repo.getMedia(id)).toEqual({
+      id,
+      kind: 'image',
+      mimeType: 'image/jpeg',
+      blob: resized,
+      createdAt: new Date(services.clock.now()).toISOString(),
+    });
+    expect(await media()).toHaveLength(1);
+  });
+
+  it('"Slikaj" works the same way (camera photo)', async () => {
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Slikaj');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    const image = (await services.repo.getWord('l3-pas'))!.image;
+    expect(image.kind).toBe('media');
+    expect(await media()).toHaveLength(1);
+  });
+
+  it('replacing a photo deletes the previous MediaRecord', async () => {
+    await storedPhoto('l3-pas', 'img-old');
+    await renderEditor({ wordId: 'l3-pas' });
+    expect(picture().getAttribute('data-image-kind')).toBe('media');
+    await choose('Izaberi sliku');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+
+    const image = (await services.repo.getWord('l3-pas'))!.image;
+    expect(image.kind).toBe('media');
+    expect(image).not.toEqual({ kind: 'media', mediaId: 'img-old' });
+    expect(await services.repo.getMedia('img-old')).toBeUndefined();
+    expect((await media()).map((m) => m.id)).toEqual([image.kind === 'media' ? image.mediaId : '']);
+  });
+
+  it('a photo kept unchanged is not rewritten or deleted', async () => {
+    await storedPhoto('l3-pas', 'img-old');
+    await renderEditor({ wordId: 'l3-pas' });
+    type('Tekst reči', 'kuca');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    expect((await services.repo.getWord('l3-pas'))!.image).toEqual({
+      kind: 'media',
+      mediaId: 'img-old',
+    });
+    expect((await media()).map((m) => m.id)).toEqual(['img-old']);
+  });
+
+  it("'Vrati emoji' on a stored photo deletes it from media and saves kind 'emoji'", async () => {
+    await storedPhoto('l3-pas', 'img-old');
+    await renderEditor({ wordId: 'l3-pas' });
+    await click('Vrati emoji');
+    expect(picture().getAttribute('data-image-kind')).toBe('emoji');
+    expect(picture().textContent).toBe('⭐');
+    expect(screen.queryByRole('button', { name: 'Vrati emoji' })).toBeNull();
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    expect((await services.repo.getWord('l3-pas'))!.image).toEqual({ kind: 'emoji', emoji: '⭐' });
+    expect(await services.repo.getMedia('img-old')).toBeUndefined();
+    expect(await media()).toEqual([]);
+  });
+
+  it("'Vrati emoji' after choosing a photo brings back the word's emoji; nothing is stored", async () => {
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Izaberi sliku');
+    await waitFor(() => expect(revoke).not.toHaveBeenCalled());
+    await click('Vrati emoji');
+    expect(picture().textContent).toBe('🐶');
+    // The preview's object URL is freed.
+    expect(revoke).toHaveBeenCalledWith(urls[0]);
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    expect((await services.repo.getWord('l3-pas'))!.image).toEqual({ kind: 'emoji', emoji: '🐶' });
+    expect(await media()).toEqual([]);
+  });
+
+  it('picking an emoji after a photo drops the photo', async () => {
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Izaberi sliku');
+    await click('Emoji 🚗');
+    expect(picture().textContent).toBe('🚗');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    expect((await services.repo.getWord('l3-pas'))!.image).toEqual({ kind: 'emoji', emoji: '🚗' });
+    expect(await media()).toEqual([]);
+  });
+
+  it('choosing another photo before saving keeps only the last one', async () => {
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Izaberi sliku');
+    await choose('Slikaj');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    const stored = await media();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].blob).toBe(services.imageResizer.results[1]);
+  });
+
+  it('Otkaži after choosing a photo writes nothing', async () => {
+    const before = await services.repo.getWord('l3-pas');
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Izaberi sliku');
+    await click('Otkaži');
+    expect(await services.repo.getWord('l3-pas')).toEqual(before);
+    expect(await media()).toEqual([]);
+  });
+
+  it('a file that cannot be read shows a message and keeps the picture', async () => {
+    services.imageResizer.fail = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Izaberi sliku', new Blob(['not an image'], { type: 'image/png' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Sliku nije moguće učitati. Izaberite drugu sliku.',
+    );
+    expect(picture().textContent).toBe('🐶');
+    expect(saveButton().disabled).toBe(false);
+    // A good file afterwards clears the message.
+    services.imageResizer.fail = false;
+    await choose('Izaberi sliku');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(picture().getAttribute('data-image-kind')).toBe('media');
+  });
+
+  it('while the picture is being shrunk, Sačuvaj waits', async () => {
+    let finish!: (b: Blob) => void;
+    vi.spyOn(services.imageResizer, 'resize').mockImplementation(
+      () => new Promise<Blob>((resolve) => (finish = resolve)),
+    );
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Izaberi sliku');
+    expect(screen.getByRole('status').textContent).toBe('Obrađujem sliku…');
+    expect(saveButton().disabled).toBe(true);
+    expect(input('Izaberi sliku').disabled).toBe(true);
+    await act(async () => finish(new Blob(['jpeg'], { type: 'image/jpeg' })));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('a failed save removes the new photo again (no orphan in media)', async () => {
+    vi.spyOn(services.repo, 'saveWord').mockRejectedValue(new Error('quota'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await renderEditor({ wordId: 'l3-pas' });
+    await choose('Izaberi sliku');
+    await click('Sačuvaj');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Čuvanje nije uspelo. Pokušajte ponovo.',
+    );
+    expect(await media()).toEqual([]);
+  });
+
+  it('the preview URL is freed when the editor closes', async () => {
+    const view = render(withServices(<WordEditor wordId="l3-pas" />, services));
+    await screen.findByLabelText('Tekst reči');
+    await choose('Izaberi sliku');
+    await waitFor(() => expect(urls).toHaveLength(1));
+    view.unmount();
+    expect(revoke).toHaveBeenCalledWith(urls[0]);
   });
 });
 

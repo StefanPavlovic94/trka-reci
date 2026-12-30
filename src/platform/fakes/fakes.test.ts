@@ -1,9 +1,18 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import type { Clock, ClipPlayer, Recorder, Sfx, SpeechRecognizer, SpeechSynth } from '../ports';
+import type {
+  Clock,
+  ClipPlayer,
+  ImageResizer,
+  Recorder,
+  Sfx,
+  SpeechRecognizer,
+  SpeechSynth,
+} from '../ports';
 import {
   FAKE_CLOCK_START,
   FakeClipPlayer,
   FakeClock,
+  FakeImageResizer,
   FakeRecognizer,
   FakeRecorder,
   FakeSfx,
@@ -26,16 +35,18 @@ describe('fakes implement the ports', () => {
     expectTypeOf<FakeClipPlayer>().toExtend<ClipPlayer>();
     expectTypeOf<FakeSfx>().toExtend<Sfx>();
     expectTypeOf<FakeRecorder>().toExtend<Recorder>();
+    expectTypeOf<FakeImageResizer>().toExtend<ImageResizer>();
     // Compile-time assignment too (tsc --noEmit covers test files).
-    const ports: [Clock, SpeechRecognizer, SpeechSynth, ClipPlayer, Sfx, Recorder] = [
+    const ports: [Clock, SpeechRecognizer, SpeechSynth, ClipPlayer, Sfx, Recorder, ImageResizer] = [
       new FakeClock(),
       new FakeRecognizer(),
       new FakeSynth(),
       new FakeClipPlayer(),
       new FakeSfx(),
       new FakeRecorder(),
+      new FakeImageResizer(),
     ];
-    expect(ports).toHaveLength(6);
+    expect(ports).toHaveLength(7);
   });
 });
 
@@ -222,5 +233,23 @@ describe('FakeRecorder', () => {
     await expect(rec.start()).rejects.toThrow('not-allowed');
     expect(rec.recording).toBe(false);
     expect(new FakeRecorder({ supported: false }).supported).toBe(false);
+  });
+});
+
+describe('FakeImageResizer', () => {
+  it('records the files and returns a JPEG blob per call', async () => {
+    const resizer = new FakeImageResizer();
+    const file = new Blob(['png'], { type: 'image/png' });
+    const out = await resizer.resize(file);
+    expect(out.type).toBe('image/jpeg');
+    expect(resizer.files).toEqual([file]);
+    expect(resizer.results).toEqual([out]);
+    expect(await resizer.resize(file)).not.toBe(out);
+  });
+
+  it('fail: true rejects', async () => {
+    const resizer = new FakeImageResizer({ fail: true });
+    await expect(resizer.resize(new Blob(['x']))).rejects.toThrow();
+    expect(resizer.files).toHaveLength(1);
   });
 });

@@ -12,11 +12,10 @@ import { HOME_HASH, navigate } from '../../app/router';
 import { useServices, type AppServices } from '../../app/services';
 import { progress, settings } from '../../app/state';
 import { getLevel } from '../../core/content/defaultContent';
-import type { LevelId, WordImage } from '../../core/model';
+import type { LevelId } from '../../core/model';
 import { isUnlocked } from '../../core/progress/progress';
 import { createRaceController, type RaceController } from '../../game/raceController';
 import { readTimeScale } from '../../platform/clock';
-import type { Repository } from '../../storage/repository';
 import { Bubble } from '../components/Bubble';
 import { Confetti } from '../components/Confetti';
 import { HomeIcon, ThumbUpIcon } from '../components/icons';
@@ -80,7 +79,6 @@ function RacePlay({ levelId }: RaceScreenProps) {
   const state = controller.raceState.value;
   const { phase } = state;
   const word = showsBubble(phase) ? state.words[state.flagIndex] : undefined;
-  const mediaSrc = useMediaSrc(services.repo, word?.image);
 
   return (
     <section
@@ -107,7 +105,6 @@ function RacePlay({ levelId }: RaceScreenProps) {
               // A new element for every flag (fresh fade-in, no stale photo).
               key={`${state.flagIndex}-${word.id}`}
               image={word.image}
-              mediaSrc={mediaSrc}
               label={strings.race.bubble}
               onTap={controller.tapBubble}
             />
@@ -172,34 +169,4 @@ function RaceFinish() {
       </button>
     </div>
   );
-}
-
-/**
- * Object URL of a word's photo (`image.kind === 'media'`), read from the repository and revoked when
- * the picture changes or the screen closes; null for emoji words, while loading or when missing.
- */
-function useMediaSrc(repo: Repository, image: WordImage | undefined): string | null {
-  const mediaId = image?.kind === 'media' ? image.mediaId : null;
-  const [src, setSrc] = useState<{ mediaId: string; url: string } | null>(null);
-
-  useEffect(() => {
-    if (!mediaId) return;
-    let url: string | null = null;
-    let active = true;
-    repo
-      .getMedia(mediaId)
-      .then((media) => {
-        if (!active || !media) return;
-        url = URL.createObjectURL(media.blob);
-        setSrc({ mediaId, url });
-      })
-      .catch((e: unknown) => console.error('[RaceScreen] word picture', e));
-    return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
-      setSrc(null);
-    };
-  }, [repo, mediaId]);
-
-  return src && src.mediaId === mediaId ? src.url : null;
 }

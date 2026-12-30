@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { createTestServices, withServices, type TestServices } from '../../app/testServices';
 import { progress, resetState, settings } from '../../app/state';
 import { DEFAULT_WORDS } from '../../core/content/defaultContent';
@@ -405,8 +405,9 @@ describe('RaceScreen', () => {
     });
 
     const view = await renderRace(services);
+    expect(screen.getByTestId('bubble').getAttribute('data-image-kind')).toBe('media');
+    await waitFor(() => expect(screen.getByTestId('bubble-image').tagName).toBe('IMG'));
     const img = screen.getByTestId('bubble-image');
-    expect(img.tagName).toBe('IMG');
     expect(img.getAttribute('src')).toBe('blob:test/photo');
     expect(create).toHaveBeenCalledWith(blob);
     view.unmount();

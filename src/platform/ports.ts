@@ -61,3 +61,9 @@ export interface Recorder {
   start(): Promise<void>;
   stop(): Promise<{ blob: Blob; mimeType: string }>;
 }
+
+/** Picture of a word from a file or the camera (canvas), architecture §6. */
+export interface ImageResizer {
+  /** The picture as JPEG, at most 512 px on the longer side; rejects when it cannot be decoded. */
+  resize(file: Blob): Promise<Blob>;
+}
