@@ -15,7 +15,7 @@ import './BackupScreen.css';
 
 const t = strings.parentGtb;
 
-/** Kartice Govornog trenera are words with a picture: level 3 ("Reči sa slike") by default. */
+/** Cards of "Govorni trener" are words with a picture: level 3 ("Reči sa slike") by default. */
 export const DEFAULT_GTB_LEVEL: LevelId = 'l3';
 
 export function GtbImportSection() {
