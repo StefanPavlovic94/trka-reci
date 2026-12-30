@@ -1120,6 +1120,20 @@ Ovo je jedini "test hook" u produkcionom kodu.
 ```
 - `buildBackup(snapshot-with-dataUrls, settings, now)` i `parseBackup(text): { ok: true, data } | { ok: false, error: string }`
   su čisti; konverzija Blob ↔ data URL je u `platform/media/dataUrl.ts`.
+- Tipovi: `BackupWord` (= `Word` bez `image.mediaId`/`recordingId`, sa `image: { kind: 'emoji' } | { kind: 'dataUrl' }`
+  i `audioDataUrl: string | null`), `BackupSnapshot { words: BackupWord[]; stats; progress; garage }` (ulaz `buildBackup`),
+  `BackupFile` (ceo fajl). `now` je u ms (`Clock.now()`), `exportedAt = new Date(now).toISOString()`. Izlaz ne deli
+  objekte sa ulazom.
+- `parseBackup` redom proverava: JSON → objekat sa `app`/`format` → `version === 1` → `exportedAt` (datum) →
+  `settings` je objekat (polja kroz `sanitizeSettings`, neispravno polje ne obara uvoz) → `progress`
+  (`unlockedLevelIds` ⊆ l1..l4, `completedRaces` ceo ≥ 0) → `garage` → `words` (neprazan `id`, jedinstven; `levelId`
+  u l1..l4; tekst neprazan; `passPhrases` niz stringova; `order` ceo ≥ 0; slika emoji ili data URL; `audioDataUrl`
+  `null`/nedostaje ili data URL; data URL = string koji počinje sa `data:`) → `stats` (`wordId`, `date` `YYYY-MM-DD`,
+  brojači celi ≥ 0, `lastSuccessAt` string ili `null`). Prva greška se vraća; nepoznata polja se odbacuju.
+- Poruke grešaka (srpski) su u konstanti `BACKUP_ERRORS` u `backupFormat.ts` (core ne sme da uvozi `ui/strings.ts`);
+  UI prikazuje `result.error` bez izmene. Npr. „Fajl nije ispravan JSON.", „Ovo nije backup igre Trka reči.",
+  „Nepodržana verzija backupa…", „Reč br. 2 ima nepoznat nivo „l5“.", „Statistika br. 1: „shown“ ne sme biti
+  negativan broj.". Pokrivenost `src/core/backup` ≥ 90 % (prag u `vite.config.ts`).
 - Uvoz **zamenjuje sve** (posle potvrde "Ovo će zameniti sve postojeće podatke"): `repo.replaceAll` (jedna transakcija)
   + `settingsStore.save`. Ime fajla izvoza: `trka-reci-YYYY-MM-DD.trka.json`.
 
