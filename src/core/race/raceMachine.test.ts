@@ -89,6 +89,13 @@ describe('TIMING', () => {
   it('matches architecture §8', () => {
     expect(TIMING).toEqual({ gapMs: 600, silenceMs: 8000, driveMs: 1500, finishMs: 2000 });
   });
+
+  it('drives to a flag and through the finish in 1–2 s (PRD §3.2, T-038)', () => {
+    for (const ms of [TIMING.driveMs, TIMING.finishMs]) {
+      expect(ms).toBeGreaterThanOrEqual(1000);
+      expect(ms).toBeLessThanOrEqual(2000);
+    }
+  });
 });
 
 describe('initRace', () => {

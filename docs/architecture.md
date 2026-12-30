@@ -436,7 +436,7 @@ Adapteri — ključna pravila:
   `preservesPitch=true`; revoke URL posle kraja.
 - **sfx**: jedan deljeni `AudioContext` (`audio/audioContext.ts`), master gain 0.3; `unlock()` se
   zove na prvi `pointerdown` u aplikaciji (`resume()`), zbog iOS-a. Zvuci su sintetizovani
-  oscilatorima (motor = sawtooth 60→180 Hz kroz lowpass, 1,2 s; `engineSoft` = sine, upola tiše;
+  oscilatorima (motor = sawtooth 60→180 Hz kroz lowpass, traje koliko i vožnja `TIMING.driveMs` = 1,5 s; `engineSoft` = sine, upola tiše;
   `tink` = sine 1800 Hz kratko; `joy` = 3 rastuća tona; `fanfare` = kratka 4-tonska melodija;
   trube = različite kombinacije tonova). Bez tužnih/silaznih "neuspeh" zvukova.
 - **recorder**: MIME tip prvi podržan od `audio/webm;codecs=opus`, `audio/mp4`, `audio/webm`;
@@ -476,7 +476,7 @@ Detalji adaptera (T-015):
 - **sfx**: `createSfx({ audio, clock })`; zvuci su tabela nota `SOUNDS` (talas, frekvencija ili rampa `freq→to`,
   početak, trajanje, vrh 0–1, opcioni lowpass i tremolo). Graf po noti: oscilator → [lowpass] → [tremolo] → envelope →
   master gain (`MASTER_GAIN = 0.3`, jedan po kontekstu) → `destination`; čvorovi se odspajaju na `ended`. Osnovni set:
-  `engine` sawtooth 60→180 Hz, lowpass 900 Hz, tremolo 28 Hz, 1,2 s; `engineSoft` sine 110→330 Hz, upola tiši;
+  `engine` sawtooth 60→180 Hz, lowpass 900 Hz, tremolo 28 Hz, `ENGINE_DUR_S` = `TIMING.driveMs` (1,5 s — ton raste celom vožnjom, T-038); `engineSoft` sine 110→330 Hz, upola tiši;
   `tink` sine 1800 Hz 0,18 s; `joy` C5-E5-G5; `fanfare` G4-C5-E5-G5; `horn-basic` dvaput "bip" terce G4+H4.
   Trube iz garaže (T-030): `horn-high` triput kratak visok "bip" terce C6+E6 (triangle); `horn-low` dvaput dug nizak
   "tuuut" kvinte G3+D4 (square kroz lowpass 900 Hz); `horn-melody` rastuća melodija C5-D5-E5-G5-C6 (triangle).
