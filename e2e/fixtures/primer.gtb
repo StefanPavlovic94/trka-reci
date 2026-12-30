@@ -1,0 +1,60 @@
+{
+  "app": "govorni-trener",
+  "format": "gtb-json",
+  "version": 1,
+  "speechCards": [
+    {
+      "id": "sc-kapa",
+      "word": "kapa",
+      "imageUrl": "http://example.com/govorni-trener/kapa.png",
+      "audioUrl": "",
+      "passPhrases": [
+        "apa",
+        "kaba",
+        " "
+      ],
+      "order": 2
+    },
+    {
+      "id": "sc-sunce",
+      "word": "sunce",
+      "imageUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjQkJERUZCIi8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMTYiIGZpbGw9IiNGRkMxMDciLz48L3N2Zz4=",
+      "audioUrl": "",
+      "passPhrases": [
+        "sunse",
+        "unce",
+        "sun"
+      ],
+      "order": 0
+    },
+    {
+      "id": "sc-riba",
+      "word": "riba",
+      "imageUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjRTNGMkZEIi8+PGVsbGlwc2UgY3g9IjI4IiBjeT0iMzIiIHJ4PSIxOCIgcnk9IjEwIiBmaWxsPSIjRkY3MDQzIi8+PHBhdGggZD0iTTQ0IDMyIDU4IDIydjIweiIgZmlsbD0iI0ZGNzA0MyIvPjwvc3ZnPg==",
+      "audioUrl": "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA",
+      "passPhrases": [
+        "iba",
+        "liba"
+      ],
+      "order": 1
+    }
+  ],
+  "easyCards": [
+    {
+      "id": "ec-ovca",
+      "word": "ovca",
+      "imageUrl": "",
+      "audioUrl": "",
+      "soundText": "beee, bee",
+      "order": 1
+    },
+    {
+      "id": "ec-krava",
+      "word": "krava",
+      "imageUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjQzhFNkM5Ii8+PGVsbGlwc2UgY3g9IjMyIiBjeT0iMzYiIHJ4PSIyMCIgcnk9IjE0IiBmaWxsPSIjRkZGRkZGIiBzdHJva2U9IiM0MjQyNDIiIHN0cm9rZS13aWR0aD0iMiIvPjxjaXJjbGUgY3g9IjI2IiBjeT0iMzQiIHI9IjQiIGZpbGw9IiM0MjQyNDIiLz48L3N2Zz4=",
+      "audioUrl": "",
+      "soundText": "muuu",
+      "order": 0
+    }
+  ]
+}
