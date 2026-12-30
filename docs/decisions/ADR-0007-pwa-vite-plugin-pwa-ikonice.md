@@ -20,3 +20,11 @@ PNG: commitovati PNG (nije "nacrtano u kodu") ili **generisati PNG iz `public/ic
 ## Posledice
 - Offline radi posle prvog učitavanja; prepoznavanje govora i dalje traži mrežu (pokriveno `MIC_UNAVAILABLE`).
 - U e2e su service workeri podrazumevano blokirani; poseban offline test ih dozvoljava.
+
+## Dopuna (T-037, implementacija)
+- `clientsClaim: true` u Workbox konfiguraciji: bez njega `vite-plugin-pwa` 2 ne preuzima stranicu koja je
+  instalirala SW, pa prva sesija nije pod kontrolom SW-a dok se ne učita ponovo.
+- Maskable ikonica je ista `icon-512.png` (puna pozadina, auto unutar sigurnog kruga), kao poseban unos sa
+  `purpose: "maskable"` (ne `"any maskable"`). `background_color: "#FFD54F"` (pozadina ikonice).
+- `<link rel="manifest">` ubacuje plugin u `dist/index.html`; izvorni `index.html` ima `theme-color`,
+  `icon.svg` i `apple-touch-icon`. Detalji: `docs/architecture.md` §11.7.
