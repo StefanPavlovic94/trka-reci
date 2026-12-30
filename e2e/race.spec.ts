@@ -129,7 +129,15 @@ test.describe('race screen layout (car at the start)', () => {
     expect(backgroundImages).toEqual([]);
 
     // Only the number on the car's side and the picture (emoji) in the word bubble — no letters.
-    const text = await root.evaluate((el) => (el as HTMLElement).innerText);
+    // The one exception is the microphone message for the parent (T-020): with the denied microphone
+    // of this suite it is on screen, so it is checked separately and left out of the child's text.
+    await expect(page.getByTestId('mic-banner')).toHaveText(
+      'Mikrofon nije dostupan. Dodirnite palac kad dete pokuša.',
+    );
+    const text = await root.evaluate((el) => {
+      const banner = el.querySelector<HTMLElement>('[data-testid="mic-banner"]');
+      return (el as HTMLElement).innerText.replace(banner?.innerText ?? '', '');
+    });
     expect(text).not.toMatch(/\p{L}/u);
     const bubbleText = await page.getByTestId('bubble').innerText();
     expect(text.replace(bubbleText, '')).toMatch(/^[\s\d]*$/);

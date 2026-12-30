@@ -1,0 +1,42 @@
+/*
+ * Microphone message for the parent (architecture §10): a strip near the bottom of the race screen,
+ * right of the thumb button so it never covers it. Not a modal: nothing behind it is blocked.
+ * The race screen positions it (`.race__mic`); this file styles the strip itself.
+ */
+
+.mic-banner {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min-parent);
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(33, 33, 33, 0.82);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  animation: mic-banner-in 0.25s ease-out;
+}
+
+.mic-banner__text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+@keyframes mic-banner-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-banner {
+    animation: none;
+  }
+}

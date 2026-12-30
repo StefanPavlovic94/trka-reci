@@ -78,3 +78,19 @@ export function HomeIcon() {
     </svg>
   );
 }
+
+/** Thumb up (the parent's confirmation on the race screen). */
+export function ThumbUpIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <rect x="5" y="21" width="9" height="21" rx="2.5" fill="#1E88E5" />
+      <path
+        d="M17 22 L24.5 8.5 C25.6 6.6 28.6 7 29.1 9.2 C29.5 11 29 13.5 27.6 18 L38.5 18 C41.3 18 43.3 20.6 42.6 23.3 L39.4 37.4 C38.9 39.6 37 41 34.8 41 L17 41 Z"
+        fill="#FFCA28"
+        stroke="#F57F17"
+        stroke-width="2.5"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}

@@ -9,6 +9,59 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  --race-confirm-size: 72px;
+}
+
+/*
+ * Parent's confirmation (PRD §3.2): a discreet, semi-transparent thumb in the bottom left corner
+ * (portrait: on the grass below the road; the camera keeps Kiki away from this corner, ADR-0013).
+ */
+.race__confirm {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--safe-left) + 12px);
+  bottom: calc(var(--safe-bottom) + 12px);
+  width: var(--race-confirm-size);
+  height: var(--race-confirm-size);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  opacity: 0.6;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.race__confirm:active {
+  opacity: 0.9;
+  transform: scale(0.94);
+}
+
+.race__confirm:focus-visible {
+  outline: 4px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.race__confirm .icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Slot of the microphone strip: near the bottom, right of the thumb (never covers it). */
+.race__mic {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--safe-left) + 12px + var(--race-confirm-size) + 12px);
+  right: calc(var(--safe-right) + 12px);
+  bottom: calc(var(--safe-bottom) + 12px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
 }
 
 /*
@@ -74,6 +127,11 @@
 }
 
 @media (orientation: landscape) {
+  /* Kiki stands at ~35 % of the width: the strip goes to the right of him. */
+  .race__mic {
+    left: 52%;
+  }
+
   .race__finish {
     left: 55%;
     bottom: 0;
