@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_PROGRESS } from '../core/progress/progress';
 import { DEFAULT_SETTINGS } from '../core/settings/settings';
 import { MemoryRepository } from '../storage/memoryRepository';
+import { DEFAULT_GARAGE } from '../storage/repository';
 import { seedDefaults } from '../storage/seed';
 import { SETTINGS_KEY, createSettingsStore } from '../storage/settingsStore';
 import {
+  garage,
   loadState,
   parentSession,
   progress,
@@ -67,6 +69,13 @@ describe('loadState', () => {
     await repo.saveProgress({ unlockedLevelIds: ['l1', 'l2'], completedRaces: 2 });
     await repo.deleteWord('l1-aaa');
     await repo.deleteWord('l1-iii');
+    const savedGarage = {
+      earnedRewardIds: ['stripe-yellow'],
+      stripe: 'stripe-yellow',
+      sticker: null,
+      horn: 'horn-basic',
+    };
+    await repo.saveGarage(savedGarage);
 
     await loadState({
       repo,
@@ -76,12 +85,14 @@ describe('loadState', () => {
     expect(settings.value).toEqual({ ...DEFAULT_SETTINGS, carName: 'Bobi', carNumber: 12 });
     expect(progress.value).toEqual({ unlockedLevelIds: ['l1', 'l2'], completedRaces: 2 });
     expect(wordCounts.value).toEqual({ l1: 4, l2: 6, l3: 8, l4: 5 });
+    expect(garage.value).toEqual(savedGarage);
   });
 
   it('an empty repository and storage give the defaults and zero words', async () => {
     await loadState({ repo: new MemoryRepository(), settingsStore: settingsStoreWith(null) });
     expect(settings.value).toEqual(DEFAULT_SETTINGS);
     expect(progress.value).toEqual(DEFAULT_PROGRESS);
+    expect(garage.value).toEqual(DEFAULT_GARAGE);
     expect(wordCounts.value).toEqual({ l1: 0, l2: 0, l3: 0, l4: 0 });
   });
 

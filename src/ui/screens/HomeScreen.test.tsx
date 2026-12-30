@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { parentSession, progress, resetState, settings, wordCounts } from '../../app/state';
+import { garage, parentSession, progress, resetState, settings, wordCounts } from '../../app/state';
 import { createTestServices, withServices } from '../../app/testServices';
 import { HomeScreen } from './HomeScreen';
 
@@ -35,6 +35,24 @@ describe('HomeScreen', () => {
     expect(l1.innerHTML).toContain('#FFC107');
     expect(l2.innerHTML).not.toContain('#4CAF50');
     expect(l2.innerHTML).toContain('#9E9E9E');
+  });
+
+  it('the car wears the stripe and sticker selected in the garage (garage signal)', () => {
+    render(withServices(<HomeScreen />));
+    expect(screen.queryByTestId('car-stripe')).toBeNull();
+    act(() => {
+      garage.value = {
+        earnedRewardIds: ['stripe-yellow', 'sticker-star'],
+        stripe: 'stripe-yellow',
+        sticker: 'sticker-star',
+        horn: 'horn-basic',
+      };
+    });
+    const car = screen.getByTestId('home-car');
+    expect(car.querySelector('[data-testid="car-stripe"]')?.getAttribute('fill')).toBe('#FFD600');
+    expect(
+      car.querySelector('[data-testid="car-sticker-slot"]')?.getAttribute('data-sticker'),
+    ).toBe('star');
   });
 
   it('follows the progress signal', () => {

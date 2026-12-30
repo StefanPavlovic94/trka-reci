@@ -1,11 +1,13 @@
-// Child home screen (PRD §3.1, architecture §10): Kiki in the garage, four track maps, parent gear.
+// Child home screen (PRD §3.1, architecture §10): Kiki in the garage (wearing the stripe and sticker
+// selected in the garage, §9.3), four track maps, parent gear.
 // No visible text: every control has an aria-label instead.
 import { PARENT_HOME_HASH, navigate } from '../../app/router';
 import { useServices } from '../../app/services';
-import { parentSession, progress, settings, wordCounts } from '../../app/state';
+import { garage, parentSession, progress, settings, wordCounts } from '../../app/state';
 import { LEVELS } from '../../core/content/defaultContent';
 import type { Level } from '../../core/model';
 import { isPlayable } from '../../core/progress/progress';
+import { carLook } from '../../core/rewards/rewards';
 import { Car } from '../components/Car';
 import { GarageBackdrop } from '../components/GarageBackdrop';
 import { LevelMap } from '../components/LevelMap';
@@ -48,6 +50,7 @@ export function HomeScreen() {
   const { carName, carNumber } = settings.value;
   const currentProgress = progress.value;
   const counts = wordCounts.value;
+  const { stripeColor, sticker } = carLook(garage.value);
 
   return (
     <section class="home" data-testid="home-screen" aria-label={strings.home.screen}>
@@ -60,7 +63,13 @@ export function HomeScreen() {
           aria-label={strings.home.car(carName)}
           onClick={() => navigate('#/garaza')}
         >
-          <Car state="idle" number={carNumber} name={carName} />
+          <Car
+            state="idle"
+            number={carNumber}
+            name={carName}
+            stripeColor={stripeColor}
+            sticker={sticker}
+          />
         </button>
       </div>
       {/* Hold 3 s + PIN (ADR-0006): opens the parent area. */}
