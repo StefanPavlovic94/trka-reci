@@ -25,7 +25,7 @@
 .progress__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .progress__caption {
@@ -36,16 +36,18 @@
 
 .progress__table th,
 .progress__table td {
-  padding: 8px 6px;
+  padding: 8px 4px;
   border-top: 1px solid #eceff1;
   text-align: right;
   white-space: nowrap;
 }
 
 .progress__table thead th {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #616161;
+  white-space: normal;
+  vertical-align: bottom;
 }
 
 .progress__table th:first-child {
@@ -54,6 +56,7 @@
 }
 
 .progress__table th.progress__word {
+  min-width: 4.5em;
   font-weight: 500;
   white-space: normal;
 }
