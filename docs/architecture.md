@@ -776,7 +776,7 @@ Hash router (`#/...`, ADR-0002). Rute:
 |---|---|---|
 | `#/` | HomeScreen | auto u garaži (dodir na auto → garaža), 4 mape staza, zupčanik |
 | `#/staza/:levelId` | RaceScreen | nevažeći ili zaključan nivo → `#/` |
-| `#/garaza` | GarageScreen | dugme nazad (strelica, bez teksta) |
+| `#/garaza` | GarageScreen | auto sa ukrasima (dodir → truba), pločice zarađenih ukrasa, dugme nazad (strelica, bez teksta) |
 | `#/roditelj` | ParentHome | meni roditeljskog dela |
 | `#/roditelj/nivoi` | LevelsScreen | 4 nivoa, broj reči, ručno otključavanje |
 | `#/roditelj/nivoi/:levelId` | LevelWordsScreen | lista reči, gore/dole, brisanje, "Dodaj reč" |
@@ -952,7 +952,8 @@ Hash router (`#/...`, ADR-0002). Rute:
   `groundY = height · (1 − GRASS_SCREEN_FRACTION)` (uspravno 0,2 — trava za palac; položeno 0,04);
   `x = CAR_SCREEN_X · width − scale · positionX(position)`, `y = groundY − scale · BAND_BOTTOM`; transform sveta je
   `worldTransform()` = `translate(x px, y px) scale(scale)` uz `transform-origin: 0 0`.
-  `RaceStage` props: `{ position, raisedFlags, carState, carSteadyLights?, carNumber, carName, bubble?: ComponentChildren, driveMs? }`
+  `RaceStage` props: `{ position, raisedFlags, carState, carSteadyLights?, carNumber, carName, carStripeColor?, carSticker?, bubble?: ComponentChildren, driveMs? }`
+  (`carStripeColor`/`carSticker` = `carLook(garage)`: auto na stazi nosi ukrase izabrane u garaži, T-031)
   (`driveMs` podrazumevano `TIMING.driveMs`; ekran prosleđuje već skalirano trajanje, za cilj `finishMs`). Prozor je
   `overflow: clip` (nije skrol-kontejner). Bez `ResizeObserver`-a koristi `resize` događaj prozora.
   `race-car` je HTML sloj u svetu pozicioniran `transform`-om; promena `position` pokreće istu CSS tranziciju na
@@ -1011,6 +1012,19 @@ Hash router (`#/...`, ADR-0002). Rute:
   (`talking`) sporijim govorom (`slow`), pa u `advancing` vozi uz `engineSoft`. Fallback nema konfete, pohvalu ni
   statistiku uspeha, i nigde se ne prikazuje znak greške (crveni X, tekst greške, `error` klasa, `role="alert"`) —
   to proverava `e2e/race-fallback.spec.ts` (PRD §8).
+- **Garaža** (T-031, `ui/screens/GarageScreen.tsx`, `data-testid="garage-screen"`; ulaz dodirom na `home-car`): gore
+  (položeno levo) veliki auto `garage-car` (`data-horn`, `aria-label` "<ime auta>, zatrubi") sa `carLook(garage)` na
+  `GarageBackdrop`; dodir pušta izabranu trubu (`sfx.unlock()` + `sfx.play(hornSound(garage.horn))`). Strelica nazad
+  (`back`) gore levo → `#/`. Ispod (položeno desno) grupe pločica (`<ul aria-label>` Trake / Nalepnice / Trube,
+  `garage-group-<kind>`), svaka pločica je dugme ≥ 64 × 64 px bez teksta (`clamp(64px, 18vmin, 96px)`), `data-testid="garage-item-<id>"`,
+  `data-kind`, `data-selected` + `aria-pressed`, `aria-label` iz `strings.garage`. Čista funkcija
+  `garageGroups(garage)` (`ui/screens/garageView.ts`) daje grupe: samo **zarađene** nagrade (redosled kataloga);
+  `no-stripe` / `no-sticker` pločica postoji tek kad je zarađena bar jedna traka / nalepnica; osnovna truba
+  `horn-basic` je uvek tu (prazna garaža = samo auto i osnovna truba). Izbor koji nije zarađena nagrada te vrste računa
+  se kao prazan slot / osnovna truba. Dodir: traka/nalepnica → `selectReward`, `no-*` → `clearSlot(kind)`, truba →
+  `selectReward` + puštanje. Novi izbor odmah ide u signal `garage` (početni ekran i staza ga crtaju) i upisuje se
+  `repo.saveGarage` (upisi idu redom dodira; isti izbor se ne upisuje ponovo; greška upisa se samo loguje — dete ne
+  vidi grešku). Izabrana pločica ima zeleni okvir. `HornIcon` prima boje (`bell`, `rim`) da se trube razlikuju.
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
 
@@ -1038,7 +1052,8 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `mic-banner` | poruka o mikrofonu |
 | `trophy`, `reward-new` + `data-reward-id`, `data-reward-kind`, `go-home` | kraj staze |
 | `reward-icon` + `data-reward-kind`, `reward-stripe` | ikona nagrade (traka: obojen pravougaonik) |
-| `garage-item-<rewardId>` + `data-selected` | garaža |
+| `garage-screen`, `garage-car` + `data-horn` | garaža i veliki auto u njoj (dodir → truba) |
+| `garage-item-<id>` + `data-selected`, `data-kind` (`<id>` = id nagrade, `horn-basic`, `no-stripe`, `no-sticker`), `garage-group-<kind>` | pločice garaže |
 | `back` | strelica nazad |
 
 Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { name: 'Sačuvaj' })`), testid samo
