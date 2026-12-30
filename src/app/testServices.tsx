@@ -6,6 +6,7 @@ import {
   FakeClock,
   FakeImageResizer,
   FakeRecognizer,
+  FakeRecorder,
   FakeSfx,
   FakeSynth,
 } from '../platform/fakes';
@@ -21,6 +22,7 @@ export interface TestServices extends AppServices {
   recognizer: FakeRecognizer;
   sfx: FakeSfx;
   imageResizer: FakeImageResizer;
+  recorder: FakeRecorder;
 }
 
 /** Fresh fake services (empty repository: seed it with `seedDefaults` when words are needed). */
@@ -34,6 +36,7 @@ export function createTestServices(overrides: Partial<TestServices> = {}): TestS
     recognizer: new FakeRecognizer(),
     sfx: new FakeSfx(),
     imageResizer: new FakeImageResizer(),
+    recorder: new FakeRecorder(),
     ...overrides,
   };
 }

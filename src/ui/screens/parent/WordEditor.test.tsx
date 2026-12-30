@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { parentSession, resetState, wordCounts } from '../../../app/state';
 import { createTestServices, withServices, type TestServices } from '../../../app/testServices';
+import { FakeClipPlayer, FakeRecorder } from '../../../platform/fakes';
 import type { LevelId, Word } from '../../../core/model';
 import { DEFAULT_PROGRESS, isPlayable, setUnlocked } from '../../../core/progress/progress';
 import { TIMING } from '../../../core/race/raceMachine';
@@ -584,6 +585,287 @@ describe('WordEditor: a picture from a file or the camera', () => {
     await waitFor(() => expect(urls).toHaveLength(1));
     view.unmount();
     expect(revoke).toHaveBeenCalledWith(urls[0]);
+  });
+});
+
+describe('WordEditor: the recording of the parent ("Snimak glasa")', () => {
+  const recordingState = () => screen.getByTestId('recording-state');
+  const button = (name: string) => screen.queryByRole('button', { name: (n) => n === name });
+  const audioMedia = async () =>
+    (await services.repo.exportAll()).media.filter((m) => m.kind === 'audio');
+
+  async function storedRecording(wordId: string, mediaId: string) {
+    const word = (await services.repo.getWord(wordId))!;
+    const blob = new Blob(['old voice'], { type: 'audio/mp4' });
+    await services.repo.putMedia({
+      id: mediaId,
+      kind: 'audio',
+      mimeType: 'audio/mp4',
+      blob,
+      createdAt: '2026-12-29T10:00:00.000Z',
+    });
+    await services.repo.saveWord({ ...word, recordingId: mediaId });
+    return blob;
+  }
+
+  /** Snimi, then Stop: returns the recorded blob. */
+  async function record() {
+    await click('Snimi');
+    await screen.findByTestId('recording-now');
+    await click('Stop');
+    await waitFor(() => expect(recordingState().getAttribute('data-recording')).toBe('new'));
+    return services.recorder.results.at(-1)!;
+  }
+
+  it('a new word has no recording: only Snimi is offered', async () => {
+    await renderEditor({ levelId: 'l3' });
+    const section = screen.getByRole('group', { name: 'Snimak glasa' });
+    expect(section.getAttribute('data-slot')).toBe('recording');
+    expect(recordingState().getAttribute('data-recording')).toBe('none');
+    expect(recordingState().textContent).toBe('Nema snimka — Kiki izgovara reč sintezom govora.');
+    expect(button('Snimi')).toBeTruthy();
+    expect(button('Pusti')).toBeNull();
+    expect(button('Obriši snimak')).toBeNull();
+  });
+
+  it('Snimi shows that it records and offers Stop; Sačuvaj waits until it is stopped', async () => {
+    await renderEditor({ levelId: 'l3' });
+    type('Tekst reči', 'kamion');
+    await click('Snimi');
+    expect(services.recorder.recording).toBe(true);
+    const status = await screen.findByTestId('recording-now');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toContain('Snimam');
+    expect(button('Stop')).toBeTruthy();
+    expect(button('Snimi')).toBeNull();
+    expect(saveButton().disabled).toBe(true);
+
+    await click('Stop');
+    expect(services.recorder.recording).toBe(false);
+    await waitFor(() => expect(recordingState().getAttribute('data-recording')).toBe('new'));
+    expect(recordingState().textContent).toBe('Novi snimak — čuva se kad pritisnete Sačuvaj.');
+    expect(screen.queryByTestId('recording-now')).toBeNull();
+    expect(button('Snimi')).toBeTruthy();
+    expect(button('Pusti')).toBeTruthy();
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('a new word with a recording is saved with a MediaRecord (kind audio) and recordingId', async () => {
+    await renderEditor({ levelId: 'l3' });
+    type('Tekst reči', 'kamion');
+    const blob = await record();
+    expect(await audioMedia()).toEqual([]); // nothing written before Sačuvaj
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    const saved = await lastWord('l3');
+    expect(saved.text).toBe('kamion');
+    expect(saved.recordingId).toMatch(UUID);
+    const [media] = await audioMedia();
+    expect(media).toMatchObject({ id: saved.recordingId, kind: 'audio', mimeType: 'audio/webm' });
+    expect(await media!.blob.text()).toBe(await blob.text());
+    expect(media!.createdAt).toBe(new Date(services.clock.now()).toISOString());
+  });
+
+  it('Pusti plays the new recording; a status shows while it plays', async () => {
+    services = createTestServices({ clipPlayer: new FakeClipPlayer({ autoResolve: false }) });
+    await seedDefaults(services.repo);
+    await renderEditor({ levelId: 'l3' });
+    const blob = await record();
+    await click('Pusti');
+    expect(services.clipPlayer.played).toEqual([{ blob, slow: false }]);
+    expect(screen.getByTestId('recording-playing').textContent).toBe('Puštam snimak…');
+    expect((button('Pusti') as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => services.clipPlayer.finish());
+    expect(screen.queryByTestId('recording-playing')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Pusti plays the stored recording from media', async () => {
+    const blob = await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    expect(recordingState().getAttribute('data-recording')).toBe('stored');
+    expect(recordingState().textContent).toBe('Reč ima snimak.');
+    await click('Pusti');
+    await waitFor(() => expect(services.clipPlayer.played).toHaveLength(1));
+    expect(await services.clipPlayer.played[0]!.blob.text()).toBe(await blob.text());
+  });
+
+  it('a recording id without media says that the recording is missing', async () => {
+    const word = (await services.repo.getWord('l3-maca'))!;
+    await services.repo.saveWord({ ...word, recordingId: 'gone' });
+    await renderEditor({ wordId: 'l3-maca' });
+    await click('Pusti');
+    expect((await screen.findByRole('alert')).textContent).toBe('Snimak nije pronađen.');
+    expect(services.clipPlayer.played).toHaveLength(0);
+  });
+
+  it('a new recording replaces the stored one, which is deleted from media', async () => {
+    await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    await record();
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    const saved = (await services.repo.getWord('l3-maca'))!;
+    expect(saved.recordingId).toMatch(UUID);
+    expect(await services.repo.getMedia('rec-old')).toBeUndefined();
+    expect((await audioMedia()).map((m) => m.id)).toEqual([saved.recordingId]);
+  });
+
+  it('a stored recording kept unchanged is not rewritten or deleted', async () => {
+    await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    type('Tekst reči', 'mače');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    expect((await services.repo.getWord('l3-maca'))!.recordingId).toBe('rec-old');
+    expect((await audioMedia()).map((m) => m.id)).toEqual(['rec-old']);
+  });
+
+  it('Obriši snimak removes the recording from media and recordingId from the word', async () => {
+    await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    await click('Obriši snimak');
+    expect(recordingState().getAttribute('data-recording')).toBe('none');
+    expect(recordingState().textContent).toBe('Snimak će biti obrisan kad pritisnete Sačuvaj.');
+    expect(button('Pusti')).toBeNull();
+    expect(button('Obriši snimak')).toBeNull();
+    // The word itself is still there (no confirmation dialog for the word).
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    const saved = (await services.repo.getWord('l3-maca'))!;
+    expect('recordingId' in saved).toBe(false);
+    expect(await services.repo.getMedia('rec-old')).toBeUndefined();
+  });
+
+  it('after Obriši snimak the race uses the synthesis for the word', async () => {
+    await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    await click('Obriši snimak');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    cleanup();
+    for (const w of await services.repo.listWords('l3')) {
+      if (w.id !== 'l3-maca') await services.repo.deleteWord(w.id);
+    }
+    const controller = createRaceController(
+      { ...services, rng: mulberry32(3) },
+      { levelId: 'l3', settings: { ...DEFAULT_SETTINGS } },
+    );
+    await controller.start();
+    await new Promise((r) => setTimeout(r, 0)); // speech resolves
+    expect(services.synth.spoken.map((s) => s.text)).toEqual(['maca']);
+    expect(services.clipPlayer.played).toHaveLength(0);
+    controller.dispose();
+  });
+
+  it('Obriši snimak on a new recording leaves the word without one', async () => {
+    await renderEditor({ levelId: 'l3' });
+    type('Tekst reči', 'kamion');
+    await record();
+    await click('Obriši snimak');
+    expect(recordingState().getAttribute('data-recording')).toBe('none');
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    expect('recordingId' in (await lastWord('l3'))).toBe(false);
+    expect(await audioMedia()).toEqual([]);
+  });
+
+  it('a denied microphone shows a message in Serbian and the editor keeps working', async () => {
+    services.recorder.fail = 'not-allowed';
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await renderEditor({ levelId: 'l3' });
+    type('Tekst reči', 'kamion');
+    await click('Snimi');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Mikrofon nije dozvoljen. Dozvolite pristup mikrofonu u podešavanjima browsera, pa pokušajte ponovo.',
+    );
+    expect(error).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('recording-now')).toBeNull();
+    expect(button('Snimi')).toBeTruthy();
+    expect(recordingState().getAttribute('data-recording')).toBe('none');
+    // The word can still be saved (without a recording).
+    expect(saveButton().disabled).toBe(false);
+    await click('Sačuvaj');
+    await waitFor(() => expect(window.location.hash).toBe('#/roditelj/nivoi/l3'));
+    expect((await lastWord('l3')).text).toBe('kamion');
+  });
+
+  it('after a denied microphone, a new try clears the message and can record', async () => {
+    services.recorder.fail = 'not-allowed';
+    await renderEditor({ levelId: 'l3' });
+    await click('Snimi');
+    await screen.findByRole('alert');
+    services.recorder.fail = null;
+    await record();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('another recorder failure shows a general message', async () => {
+    services.recorder.fail = 'failed';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await renderEditor({ levelId: 'l3' });
+    await click('Snimi');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Snimanje nije uspelo. Pokušajte ponovo.',
+    );
+  });
+
+  it('a recorder without support says so and offers no Snimi', async () => {
+    services = createTestServices({ recorder: new FakeRecorder({ supported: false }) });
+    await seedDefaults(services.repo);
+    await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    expect(screen.getByText('Ovaj browser ne podržava snimanje zvuka.')).toBeTruthy();
+    expect(button('Snimi')).toBeNull();
+    // A stored recording can still be played and removed.
+    expect(button('Pusti')).toBeTruthy();
+    expect(button('Obriši snimak')).toBeTruthy();
+  });
+
+  it('the recorder stopping by itself after 10 s keeps the recording', async () => {
+    await renderEditor({ levelId: 'l3' });
+    await click('Snimi');
+    await screen.findByTestId('recording-now');
+    await act(async () => services.recorder.autoStop());
+    await waitFor(() => expect(recordingState().getAttribute('data-recording')).toBe('new'));
+    expect(screen.queryByTestId('recording-now')).toBeNull();
+    expect(services.recorder.results).toHaveLength(1);
+  });
+
+  it('Otkaži after recording writes nothing', async () => {
+    await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    await record();
+    await click('Otkaži');
+    expect(window.location.hash).toBe('#/roditelj/nivoi/l3');
+    expect((await services.repo.getWord('l3-maca'))!.recordingId).toBe('rec-old');
+    expect((await audioMedia()).map((m) => m.id)).toEqual(['rec-old']);
+  });
+
+  it('a failed save removes the new recording again (no orphan in media)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await storedRecording('l3-maca', 'rec-old');
+    await renderEditor({ wordId: 'l3-maca' });
+    await record();
+    vi.spyOn(services.repo, 'saveWord').mockRejectedValueOnce(new Error('quota'));
+    await click('Sačuvaj');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Čuvanje nije uspelo. Pokušajte ponovo.',
+    );
+    expect((await audioMedia()).map((m) => m.id)).toEqual(['rec-old']);
+    expect((await services.repo.getWord('l3-maca'))!.recordingId).toBe('rec-old');
+  });
+
+  it('leaving the editor while recording stops the recorder and the player', async () => {
+    await renderEditor({ levelId: 'l3' });
+    await click('Snimi');
+    await screen.findByTestId('recording-now');
+    expect(services.recorder.onAutoStop).not.toBeNull();
+    cleanup();
+    expect(services.recorder.recording).toBe(false);
+    expect(services.recorder.onAutoStop).toBeNull();
+    expect(services.clipPlayer.stopCount).toBeGreaterThan(0);
   });
 });
 

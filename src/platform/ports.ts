@@ -54,12 +54,21 @@ export interface Sfx {
   unlock(): void;
 }
 
-/** Voice recording (MediaRecorder). */
+/** Why a recording could not start (the message of the `Error` the recorder rejects with). */
+export type RecorderError = 'not-allowed' | 'unsupported' | 'failed';
+
+/** Voice recording (MediaRecorder), at most 10 s. */
 export interface Recorder {
   readonly supported: boolean;
-  /** Rejects with `Error('not-allowed')` when microphone permission is denied. */
+  /**
+   * Starts recording (idempotent while recording). Rejects with `Error('not-allowed')` when microphone
+   * permission is denied, `Error('unsupported')` without MediaRecorder/getUserMedia, else `Error('failed')`.
+   */
   start(): Promise<void>;
+  /** Stops (if still recording) and returns the recording; rejects when nothing was started. */
   stop(): Promise<{ blob: Blob; mimeType: string }>;
+  /** Called when the recorder stopped by itself after 10 s; `stop()` then returns that recording. */
+  onAutoStop: (() => void) | null;
 }
 
 /** Picture of a word from a file or the camera (canvas), architecture §6. */

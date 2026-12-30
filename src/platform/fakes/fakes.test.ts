@@ -232,7 +232,28 @@ describe('FakeRecorder', () => {
     const rec = new FakeRecorder({ denied: true });
     await expect(rec.start()).rejects.toThrow('not-allowed');
     expect(rec.recording).toBe(false);
-    expect(new FakeRecorder({ supported: false }).supported).toBe(false);
+    const unsupported = new FakeRecorder({ supported: false });
+    expect(unsupported.supported).toBe(false);
+    await expect(unsupported.start()).rejects.toThrow('unsupported');
+    await expect(unsupported.stop()).rejects.toThrow('not-recording');
+  });
+
+  it('autoStop() ends the recording, calls onAutoStop, and stop() still returns it', async () => {
+    const rec = new FakeRecorder();
+    const onAutoStop = vi.fn();
+    rec.onAutoStop = onAutoStop;
+    rec.autoStop(); // not recording: nothing happens
+    expect(onAutoStop).not.toHaveBeenCalled();
+    await rec.start();
+    rec.autoStop();
+    expect(rec.recording).toBe(false);
+    expect(onAutoStop).toHaveBeenCalledTimes(1);
+    const first = await rec.stop();
+    await rec.start();
+    const second = await rec.stop();
+    expect(rec.results).toEqual([first.blob, second.blob]);
+    expect(second.blob).not.toBe(first.blob);
+    expect(rec.startCount).toBe(2);
   });
 });
 

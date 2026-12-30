@@ -3,9 +3,10 @@
 // separated, shown as chips), the default picture as an emoji (palette or one free emoji), and
 // Sačuvaj / Otkaži / Obriši. A photo from a file ("Izaberi sliku") or the camera ("Slikaj") replaces
 // the emoji (shrunk to a ≤ 512 px JPEG by AppServices.imageResizer, previewed, written to `media` only
-// on Sačuvaj); "Vrati emoji" goes back to an emoji. The parent's recording (T-026) has its place in
-// the layout.
-import { useCallback, useEffect, useState } from 'preact/hooks';
+// on Sačuvaj); "Vrati emoji" goes back to an emoji. "Snimak glasa" (T-026): Snimi / Stop records the
+// parent's voice (AppServices.recorder, at most 10 s), Pusti plays it, "Obriši snimak" removes it; like
+// the photo, the change is written (MediaRecord kind 'audio' + word.recordingId) only on Sačuvaj.
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../../app/router';
 import { useServices } from '../../../app/services';
 import { refreshWordCounts } from '../../../app/state';
@@ -52,8 +53,25 @@ const formOf = (word: Word): FormValues => ({
 type Load =
   { state: 'loading' } | { state: 'ready'; word?: Word } | { state: 'missing' | 'failed' };
 
+/** Recorder progress in the editor. */
+type RecordState = 'idle' | 'starting' | 'recording' | 'stopping';
+
+/** A recording made in this visit, not saved yet. */
+interface NewRecording {
+  blob: Blob;
+  mimeType: string;
+}
+
+/** Message for a failed `recorder.start()` / `stop()` (port errors, architecture §6). */
+function recordingErrorMessage(error: unknown): string {
+  const code = error instanceof Error ? error.message : '';
+  if (code === 'not-allowed') return strings.wordEditor.micDenied;
+  if (code === 'unsupported') return strings.wordEditor.recordingUnsupported;
+  return strings.wordEditor.recordingFailed;
+}
+
 export function WordEditor(props: WordEditorProps) {
-  const { repo, clock, imageResizer } = useServices();
+  const { repo, clock, imageResizer, recorder, clipPlayer } = useServices();
   const { wordId } = props;
   const [load, setLoad] = useState<Load>(() =>
     wordId === undefined ? { state: 'ready' } : { state: 'loading' },
@@ -70,6 +88,19 @@ export function WordEditor(props: WordEditorProps) {
   const [lastEmoji, setLastEmoji] = useState(DEFAULT_NEW_WORD_EMOJI);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [recordState, setRecordState] = useState<RecordState>('idle');
+  const recordStateRef = useRef<RecordState>('idle');
+  const [newRecording, setNewRecording] = useState<NewRecording | null>(null);
+  /** "Obriši snimak" on the stored recording: deleted from media on Sačuvaj. */
+  const [recordingRemoved, setRecordingRemoved] = useState(false);
+  const [recordingError, setRecordingError] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const mounted = useRef(true);
+
+  const changeRecordState = (state: RecordState) => {
+    recordStateRef.current = state;
+    if (mounted.current) setRecordState(state);
+  };
 
   useEffect(() => {
     if (wordId === undefined) return;
@@ -91,14 +122,47 @@ export function WordEditor(props: WordEditorProps) {
     };
   }, [repo, wordId]);
 
+  /** Stop: the recording becomes the word's new recording (saved on Sačuvaj). */
+  const stopRecording = useCallback(async () => {
+    if (recordStateRef.current !== 'recording') return;
+    changeRecordState('stopping');
+    try {
+      const { blob, mimeType } = await recorder.stop();
+      if (!mounted.current) return;
+      if (blob.size === 0) throw new Error('failed');
+      setNewRecording({ blob, mimeType });
+    } catch (e) {
+      console.error(e);
+      if (mounted.current) setRecordingError(strings.wordEditor.recordingFailed);
+    } finally {
+      changeRecordState('idle');
+    }
+  }, [recorder]);
+
+  // The recorder stops by itself after 10 s; leaving the editor releases the microphone and the player.
+  useEffect(() => {
+    mounted.current = true;
+    recorder.onAutoStop = () => void stopRecording();
+    return () => {
+      mounted.current = false;
+      if (recorder.onAutoStop) recorder.onAutoStop = null;
+      if (recordStateRef.current === 'recording') recorder.stop().catch(() => {});
+      clipPlayer.stop();
+    };
+  }, [recorder, clipPlayer, stopRecording]);
+
   const word = load.state === 'ready' ? load.word : undefined;
+  const storedRecordingId = recordingRemoved ? undefined : word?.recordingId;
+  const hasRecording = newRecording !== null || storedRecordingId !== undefined;
+  const recordingBusy = recordState !== 'idle';
   const levelId = props.levelId ?? word?.levelId;
   const listHash = levelId ? levelWordsHash(levelId) : PARENT_LEVELS_HASH;
 
   const textError = validateText(form.text);
   const customInvalid = customEmoji.trim() !== '' && !isSingleEmoji(customEmoji);
   const phrases = parsePassPhrases(form.passPhrases);
-  const canSave = load.state === 'ready' && !textError && !customInvalid && !busy && !photoBusy;
+  const canSave =
+    load.state === 'ready' && !textError && !customInvalid && !busy && !photoBusy && !recordingBusy;
 
   const leave = useCallback(() => navigate(listHash, { replace: true }), [listHash]);
 
@@ -131,14 +195,30 @@ export function WordEditor(props: WordEditorProps) {
     return id;
   };
 
+  /** Stores the new recording as a MediaRecord (kind 'audio'); returns its id. */
+  const storeRecording = async ({ blob, mimeType }: NewRecording): Promise<string> => {
+    const id = crypto.randomUUID();
+    await repo.putMedia({
+      id,
+      kind: 'audio',
+      mimeType: mimeType || blob.type || 'audio/webm',
+      blob,
+      createdAt: new Date(clock.now()).toISOString(),
+    });
+    return id;
+  };
+
   const save = () => {
     if (!canSave || !levelId) return;
     const text = form.text.trim();
     const { emoji } = form;
     const oldMediaId = word?.image.kind === 'media' ? word.image.mediaId : null;
+    const oldRecordingId = word?.recordingId ?? null;
+    clipPlayer.stop();
     void write(async () => {
       let image: WordImageValue;
       let newMediaId: string | null = null;
+      let newRecordingId: string | null = null;
       if (emoji !== null) {
         image = { kind: 'emoji', emoji };
       } else if (photo) {
@@ -147,18 +227,33 @@ export function WordEditor(props: WordEditorProps) {
       } else {
         image = word?.image ?? { kind: 'emoji', emoji: DEFAULT_NEW_WORD_EMOJI };
       }
-      const fields = { text, passPhrases: phrases, image };
+      let recordingId = storedRecordingId;
       try {
-        if (word) {
-          await repo.saveWord({ ...word, ...fields });
-        } else {
-          const order = nextOrder(await repo.listWords(levelId));
-          await repo.saveWord({ id: crypto.randomUUID(), levelId, order, ...fields });
+        if (newRecording) {
+          newRecordingId = await storeRecording(newRecording);
+          recordingId = newRecordingId;
         }
+        const fields = { text, passPhrases: phrases, image };
+        const next: Word = word
+          ? { ...word, ...fields, recordingId }
+          : {
+              id: crypto.randomUUID(),
+              levelId,
+              order: nextOrder(await repo.listWords(levelId)),
+              ...fields,
+              recordingId,
+            };
+        if (recordingId === undefined) delete next.recordingId;
+        await repo.saveWord(next);
       } catch (e) {
-        // The word was not saved: do not leave its new photo behind.
+        // The word was not saved: do not leave its new photo or recording behind.
         if (newMediaId) await repo.deleteMedia(newMediaId).catch(console.error);
+        if (newRecordingId) await repo.deleteMedia(newRecordingId).catch(console.error);
         throw e;
+      }
+      // A new recording or "Obriši snimak" replaced the stored recording.
+      if (oldRecordingId && oldRecordingId !== recordingId) {
+        await repo.deleteMedia(oldRecordingId).catch(console.error);
       }
       // An emoji or a new photo replaced the stored photo: its blob is not needed any more.
       if (oldMediaId && (image.kind !== 'media' || image.mediaId !== oldMediaId)) {
@@ -217,6 +312,65 @@ export function WordEditor(props: WordEditorProps) {
     setPhotoError(null);
     setForm((f) => ({ ...f, emoji: lastEmoji }));
   };
+
+  /** Snimi: asks for the microphone and records until Stop (or 10 s). */
+  const startRecording = async () => {
+    if (recordStateRef.current !== 'idle') return;
+    setRecordingError(null);
+    clipPlayer.stop();
+    changeRecordState('starting');
+    try {
+      await recorder.start();
+    } catch (e) {
+      if (!(e instanceof Error && e.message === 'not-allowed')) console.error(e);
+      setRecordingError(recordingErrorMessage(e));
+      changeRecordState('idle');
+      return;
+    }
+    if (!mounted.current) {
+      // The editor closed while the microphone was being opened.
+      recorder.stop().catch(() => {});
+      return;
+    }
+    changeRecordState('recording');
+  };
+
+  /** Pusti: the new recording, or else the stored one. */
+  const playRecording = async () => {
+    setRecordingError(null);
+    let blob: Blob | undefined = newRecording?.blob;
+    if (!blob && storedRecordingId) {
+      try {
+        blob = (await repo.getMedia(storedRecordingId))?.blob;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    if (!mounted.current) return;
+    if (!blob) {
+      setRecordingError(strings.wordEditor.recordingMissing);
+      return;
+    }
+    setPlaying(true);
+    await clipPlayer.play(blob);
+    if (mounted.current) setPlaying(false);
+  };
+
+  /** Obriši snimak: no recording any more (the stored one is deleted on Sačuvaj). */
+  const removeRecording = () => {
+    clipPlayer.stop();
+    setNewRecording(null);
+    setRecordingRemoved(true);
+    setRecordingError(null);
+  };
+
+  const recordingStateText = newRecording
+    ? strings.wordEditor.recordingNew
+    : storedRecordingId
+      ? strings.wordEditor.recordingStored
+      : recordingRemoved && word?.recordingId
+        ? strings.wordEditor.recordingRemoved
+        : strings.wordEditor.recordingNone;
 
   const title = wordId === undefined ? strings.wordEditor.titleNew : strings.wordEditor.titleEdit;
   // "Empty" waits until the parent touches the field; a too long stored text (e.g. imported) shows at once.
@@ -423,8 +577,84 @@ export function WordEditor(props: WordEditorProps) {
             )}
           </fieldset>
 
-          {/* T-026: the parent's recording ("Snimak glasa": Snimi / Pusti / Obriši). */}
-          <div class="word-editor__slot" data-slot="recording" />
+          <fieldset class="word-editor__fieldset word-editor__slot" data-slot="recording">
+            <legend class="word-editor__label">{strings.wordEditor.recording}</legend>
+            <p class="parent-screen__note">{strings.wordEditor.recordingHint}</p>
+            <p
+              class="word-editor__recording-state"
+              data-testid="recording-state"
+              data-recording={newRecording ? 'new' : storedRecordingId ? 'stored' : 'none'}
+            >
+              {recordingStateText}
+            </p>
+            {!recorder.supported && (
+              <p class="parent-screen__note">{strings.wordEditor.recordingUnsupported}</p>
+            )}
+            <div class="word-editor__recording-actions">
+              {recordState === 'recording' || recordState === 'stopping' ? (
+                <button
+                  type="button"
+                  class="parent-screen__button parent-screen__button--primary"
+                  disabled={recordState === 'stopping'}
+                  onClick={() => void stopRecording()}
+                >
+                  {strings.wordEditor.recordStop}
+                </button>
+              ) : (
+                recorder.supported && (
+                  <button
+                    type="button"
+                    class="parent-screen__button"
+                    disabled={recordState === 'starting' || busy}
+                    onClick={() => void startRecording()}
+                  >
+                    {strings.wordEditor.record}
+                  </button>
+                )
+              )}
+              {hasRecording && !recordingBusy && (
+                <>
+                  <button
+                    type="button"
+                    class="parent-screen__button"
+                    disabled={playing || busy}
+                    onClick={() => void playRecording()}
+                  >
+                    {strings.wordEditor.play}
+                  </button>
+                  <button
+                    type="button"
+                    class="parent-screen__button parent-screen__button--danger"
+                    disabled={busy}
+                    onClick={removeRecording}
+                  >
+                    {strings.wordEditor.removeRecording}
+                  </button>
+                </>
+              )}
+            </div>
+            {recordState === 'starting' && (
+              <p class="parent-screen__note" role="status">
+                {strings.wordEditor.recordingStarting}
+              </p>
+            )}
+            {recordState === 'recording' && (
+              <p class="word-editor__recording-now" role="status" data-testid="recording-now">
+                <span class="word-editor__rec-dot" aria-hidden="true" />
+                {strings.wordEditor.recordingNow}
+              </p>
+            )}
+            {playing && (
+              <p class="parent-screen__note" role="status" data-testid="recording-playing">
+                {strings.wordEditor.playing}
+              </p>
+            )}
+            {recordingError && (
+              <p class="parent-screen__alert" role="alert">
+                {recordingError}
+              </p>
+            )}
+          </fieldset>
 
           {error && (
             <p class="parent-screen__alert" role="alert">

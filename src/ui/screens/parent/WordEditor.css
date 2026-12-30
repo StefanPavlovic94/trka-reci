@@ -165,3 +165,47 @@
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* "Snimak glasa": Snimi / Stop, Pusti, Obriši snimak. */
+.word-editor__recording-state {
+  margin: 0;
+  font-weight: 600;
+}
+
+.word-editor__recording-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.word-editor__recording-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* Recording indicator: a red dot with a gentle 1 Hz pulse (parent area). */
+.word-editor__rec-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e53935;
+  animation: word-editor-rec 1s ease-in-out infinite alternate;
+}
+
+@keyframes word-editor-rec {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-editor__rec-dot {
+    animation: none;
+  }
+}
