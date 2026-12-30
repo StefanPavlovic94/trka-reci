@@ -12,14 +12,7 @@ import { SettingsScreen } from '../ui/screens/parent/SettingsScreen';
 import { AboutScreen } from '../ui/screens/parent/AboutScreen';
 import { ProgressScreen } from '../ui/screens/parent/ProgressScreen';
 import { BackupScreen } from '../ui/screens/parent/BackupScreen';
-import {
-  HOME_HASH,
-  isHomeHash,
-  isParentRoute,
-  navigate,
-  useRoute,
-  type Route,
-} from './router';
+import { HOME_HASH, isHomeHash, isParentRoute, navigate, useRoute, type Route } from './router';
 import { parentSession } from './state';
 
 const HOME: Route = { name: 'home' };
