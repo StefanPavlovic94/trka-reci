@@ -763,7 +763,23 @@ Hash router (`#/...`, ADR-0002). Rute:
   `repo.reorderWords`) i "Obriši: <tekst>" → dijalog potvrde (`role="alertdialog"`, `confirm-delete`, fokus na
   "Otkaži", Escape zatvara) → `repo.deleteWord`. Posle svake izmene lista se ponovo čita iz repo-a i zove se
   `refreshWordCounts` (početni ekran zaključava nivo bez reči). Dok izmena traje, dugmad su onemogućena; greška →
-  inline `role="alert"`. Link "Dodaj reč" → `#/roditelj/nivoi/:levelId/nova`.
+  inline `role="alert"`. Link "Dodaj reč" → `#/roditelj/nivoi/:levelId/nova`. Dijalog potvrde je
+  `ui/screens/parent/ConfirmDelete.tsx` (deli ga WordEditor).
+- **WordEditor** (`ui/screens/parent/WordEditor.tsx`, `data-testid="word-editor"` + `data-mode="new|edit"`, T-024):
+  props `{ levelId }` (nova reč, `#/roditelj/nivoi/:levelId/nova`) ili `{ wordId }` (`#/roditelj/rec/:wordId`;
+  nepostojeća reč → `role="alert"` "Reč nije pronađena…", bez forme). Polja: "Tekst reči" (obavezno, čuva se
+  `trim`, najviše `MAX_WORD_TEXT_LENGTH` = 40 znakova, `maxLength`), "Dovoljno za prolaz" (unos odvojen zarezima →
+  `parsePassPhrases`: trim, prazne stavke se izbacuju; prikaz kao čipovi `pass-phrase-chip`), "Slika": paleta
+  `EMOJI_PALETTE` (dugmad "Emoji <e>", `aria-pressed`) i "Drugi emoji" (slobodan unos tačno jednog emoji-ja,
+  `isSingleEmoji` preko `Intl.Segmenter`), izabrana slika `word-picture` (`data-image-kind`). Nova reč počinje sa
+  `DEFAULT_NEW_WORD_EMOJI` ⭐. Čiste pomoćne funkcije su u `ui/screens/parent/wordForm.ts`. Prazan/predug tekst ili
+  neispravan slobodan emoji → Sačuvaj onemogućeno + inline `role="alert"` (poruka o tekstu tek kad roditelj dirne
+  polje). Sačuvaj: nova reč `id = crypto.randomUUID()`, `order = nextOrder(listWords(levelId))` (kraj liste);
+  izmena čuva `id`, `levelId`, `order`, `recordingId`. Reč sa fotografijom (`media`) je zadržava dok se ne izabere
+  emoji; tada se njen `MediaRecord` briše. Posle Sačuvaj/Obriši (`ConfirmDelete` → `repo.deleteWord`) poziva se
+  `refreshWordCounts`; Sačuvaj, Otkaži i Obriši vode na listu reči nivoa sa `replace`. Strelica nazad → lista reči
+  nivoa. Prazni slotovi `data-slot="image-media"` (slika iz fajla/kamere, T-025) i `data-slot="recording"` (snimak
+  glasa, T-026) su mesta za te sekcije u layout-u. Greška upisa → `role="alert"`, editor ostaje otvoren.
 - **ParentGate**: `HoldButton` (zupčanik, `data-testid="parent-gear"`) — `pointerdown` pokreće timer
   3000 ms (realno vreme, ne `timeScale`), `pointerup/leave/cancel` pre isteka poništava; dodir bez
   držanja ne radi ništa. Posle 3 s otvara `PinPad` (overlay, cifre 0–9, brisanje, "Otkaži"); tačan
@@ -899,7 +915,8 @@ Hash router (`#/...`, ADR-0002). Rute:
 
 Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { name: 'Sačuvaj' })`), testid samo
 gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `parent-level-words`,
-`word-row-<wordId>` + `has-recording`, `confirm-delete`, `stats-row-<wordId>`).
+`word-row-<wordId>` + `has-recording`, `confirm-delete`, `word-editor` + `data-mode`, `pass-phrase-chip`,
+`word-picture` + `data-image-kind`, `stats-row-<wordId>`).
 
 ---
 

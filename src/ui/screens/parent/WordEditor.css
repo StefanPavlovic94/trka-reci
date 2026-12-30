@@ -1,0 +1,124 @@
+/* WordEditor: text, "dovoljno za prolaz" chips, emoji picker, actions (touch targets ≥ 48 px). */
+.word-editor__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.word-editor__field,
+.word-editor__fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.word-editor__fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #cfd8dc;
+  border-radius: 12px;
+}
+
+.word-editor__label {
+  font-weight: 600;
+}
+
+.word-editor__label--small {
+  margin-top: 6px;
+  font-size: 0.9375rem;
+}
+
+.word-editor__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--touch-min-parent);
+  padding: 8px 12px;
+  border: 1px solid #90a4ae;
+  border-radius: 10px;
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.125rem;
+}
+
+.word-editor__input[aria-invalid='true'] {
+  border-color: #6d4c41;
+}
+
+.word-editor__input--emoji {
+  width: 6em;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.word-editor__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word-editor__chip {
+  padding: 4px 12px;
+  border: 1px solid #90caf9;
+  border-radius: 999px;
+  background: var(--color-card-bg);
+  color: #0d47a1;
+}
+
+.word-editor__selected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.word-editor__selected-emoji {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.word-editor__palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.word-editor__emoji {
+  box-sizing: border-box;
+  min-width: var(--touch-min-parent);
+  min-height: var(--touch-min-parent);
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #eceff1;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.word-editor__emoji[aria-pressed='true'] {
+  border-color: var(--color-focus);
+  background: #bbdefb;
+}
+
+.word-editor__slot:empty {
+  display: none;
+}
+
+.word-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.word-editor__delete {
+  margin-left: auto;
+}
+
+.word-editor button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
