@@ -49,7 +49,11 @@ export function garageGroups(garage: Garage): GarageGroup[] {
     if (kind === 'horn') {
       tiles.unshift({ id: BASIC_HORN, kind, selected: !wearsEarned });
     } else if (tiles.length > 0) {
-      tiles.unshift({ id: kind === 'stripe' ? NO_STRIPE : NO_STICKER, kind, selected: !wearsEarned });
+      tiles.unshift({
+        id: kind === 'stripe' ? NO_STRIPE : NO_STICKER,
+        kind,
+        selected: !wearsEarned,
+      });
     }
     if (tiles.length > 0) groups.push({ kind, tiles });
   }
