@@ -64,7 +64,9 @@ const PICTOGRAPHIC = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
 export function isSingleEmoji(value: string): boolean {
   const trimmed = value.trim();
   if (trimmed === '') return false;
-  const graphemes = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed)];
+  const graphemes = [
+    ...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed),
+  ];
   return graphemes.length === 1 && PICTOGRAPHIC.test(trimmed);
 }
 

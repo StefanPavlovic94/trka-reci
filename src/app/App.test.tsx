@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact
 import { App } from './App';
 import { navigate } from './router';
 import { parentSession, resetState } from './state';
-import { withServices } from './testServices';
+import { createTestServices, withServices } from './testServices';
+import { seedDefaults } from '../storage/seed';
 
 async function goTo(hash: string) {
   await act(async () => {
@@ -83,7 +84,7 @@ describe('App', () => {
     });
 
     it.each([
-      ['#/roditelj/nivoi/l2/nova', 'wordNew'],
+      ['#/roditelj/podesavanja', 'parentSettings'],
       ['#/roditelj/o-igri', 'parentAbout'],
     ])(
       'with the session %s shows a placeholder whose back arrow goes to the menu',
@@ -124,6 +125,28 @@ describe('App', () => {
       });
       expect(window.location.hash).toBe('#/roditelj');
       expect(parentSession.value).toBe(true);
+    });
+
+    it('with the session …/nova and #/roditelj/rec/:wordId show the word editor', async () => {
+      const services = createTestServices();
+      await seedDefaults(services.repo);
+      render(withServices(<App />, services));
+      parentSession.value = true;
+      await goTo('#/roditelj/nivoi/l2/nova');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('wordNew');
+      expect(screen.getByTestId('word-editor').getAttribute('data-mode')).toBe('new');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nova reč');
+
+      await goTo('#/roditelj/rec/l2-auto');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('wordEdit');
+      expect(screen.getByTestId('word-editor').getAttribute('data-mode')).toBe('edit');
+      expect(((await screen.findByLabelText('Tekst reči')) as HTMLInputElement).value).toBe('auto');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('back'));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/roditelj/nivoi/l2');
+      expect(screen.getByTestId('parent-level-words')).toBeTruthy();
     });
 
     it('"Nazad na igru" goes home and the parent routes are guarded again', async () => {
