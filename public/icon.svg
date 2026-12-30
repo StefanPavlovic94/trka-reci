@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!--
+    Trka reči app icon: the original red racing car "Kiki" (same drawing as src/ui/components/Car.tsx),
+    hand-drawn in SVG. Full-bleed background so the same image works as a maskable icon: the car stays
+    inside the central safe circle (radius 40 % of the size). No text elements: the number 7 is a path, so PNG
+    rendering does not depend on installed fonts.
+  -->
+  <rect width="512" height="512" fill="#FFD54F" />
+  <circle cx="256" cy="256" r="196" fill="#FFE082" />
+  <g transform="translate(68.5 135.25) scale(1.5)">
+    <ellipse cx="120" cy="141" rx="104" ry="6" fill="#000000" opacity="0.18" />
+    <path d="M24 70 L28 52 L36 52 L36 68 Z" fill="#C62828" />
+    <rect x="10" y="46" width="38" height="8" rx="4" fill="#263238" />
+    <path
+      d="M26 120 C16 120 12 112 13 102 L16 84 C18 72 26 66 40 64 L72 60 C84 34 104 22 128 22 L148 22 C172 22 188 38 198 58 L214 63 C225 66 231 76 231 88 L231 106 C231 115 225 120 216 120 Z"
+      fill="#E53935"
+    />
+    <path
+      d="M98 66 L170 66 Q176 66 176 72 L176 104 Q176 110 170 110 L104 110 Q98 110 98 104 Z"
+      fill="none"
+      stroke="#B71C1C"
+      stroke-width="2"
+      opacity="0.55"
+    />
+    <path d="M33 120 A29 29 0 0 1 91 120 Z" fill="#B71C1C" />
+    <path d="M149 120 A29 29 0 0 1 207 120 Z" fill="#B71C1C" />
+    <circle cx="137" cy="88" r="16" fill="#FFFFFF" stroke="#212121" stroke-width="2.5" />
+    <path
+      d="M130 80 L144 80 L134.5 97"
+      fill="none"
+      stroke="#212121"
+      stroke-width="4.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M82 61 C92 40 108 30 128 30 L148 30 C166 30 180 42 188 61 Z"
+      fill="#B3E5FC"
+      stroke="#FFFFFF"
+      stroke-width="3"
+      stroke-linejoin="round"
+    />
+    <ellipse cx="121" cy="46" rx="11" ry="12" fill="#FFFFFF" stroke="#212121" stroke-width="1.5" />
+    <circle cx="124" cy="47" r="6" fill="#263238" />
+    <circle cx="126" cy="44.5" r="2" fill="#FFFFFF" />
+    <ellipse cx="151" cy="46" rx="11" ry="12" fill="#FFFFFF" stroke="#212121" stroke-width="1.5" />
+    <circle cx="154" cy="47" r="6" fill="#263238" />
+    <circle cx="156" cy="44.5" r="2" fill="#FFFFFF" />
+    <ellipse cx="226" cy="76" rx="13" ry="14" fill="#FFF59D" />
+    <ellipse cx="223" cy="76" rx="6" ry="8" fill="#FFF9C4" stroke="#F9A825" stroke-width="2" />
+    <circle cx="227" cy="93" r="8" fill="#FFF59D" />
+    <circle cx="225" cy="93" r="3.5" fill="#FFF9C4" stroke="#F9A825" stroke-width="1.5" />
+    <path
+      d="M207 104 Q219 114 230 103"
+      fill="none"
+      stroke="#4E0D0D"
+      stroke-width="3.5"
+      stroke-linecap="round"
+    />
+    <g transform="translate(62 118)">
+      <circle r="22" fill="#212121" />
+      <circle r="11" fill="#B0BEC5" />
+      <path
+        d="M0 -10 L0 10 M-10 0 L10 0 M-7 -7 L7 7 M-7 7 L7 -7"
+        stroke="#607D8B"
+        stroke-width="2.5"
+        stroke-linecap="round"
+      />
+      <circle r="3.5" fill="#455A64" />
+    </g>
+    <g transform="translate(178 118)">
+      <circle r="22" fill="#212121" />
+      <circle r="11" fill="#B0BEC5" />
+      <path
+        d="M0 -10 L0 10 M-10 0 L10 0 M-7 -7 L7 7 M-7 7 L7 -7"
+        stroke="#607D8B"
+        stroke-width="2.5"
+        stroke-linecap="round"
+      />
+      <circle r="3.5" fill="#455A64" />
+    </g>
+  </g>
+</svg>

@@ -72,7 +72,7 @@ Nema router biblioteke (mali hash router, ADR-0002).
 ├── public/icon.svg             # ikonica (crveni auto), nacrtana u SVG-u
 ├── scripts/
 │   ├── verify.sh               # sve provere lokalno (kapija za svaki task)
-│   └── gen-icons.mjs           # icon.svg -> PNG 192/512/180 (prebuild)
+│   └── gen-icons.mjs           # icon.svg -> public/generated/ PNG 192/512/180 (prebuild)
 ├── .github/workflows/
 │   ├── ci.yml                  # PR: lint, typecheck, unit, build, e2e
 │   └── deploy.yml              # push develop: build -> GitHub Pages
@@ -1119,6 +1119,24 @@ Ovo je jedini "test hook" u produkcionom kodu.
 - `100dvh` + `env(safe-area-inset-*)`; `touch-action: manipulation`; `user-select: none` u dečjem delu;
   onemogućiti kontekst meni na dugom držanju zupčanika (`contextmenu` preventDefault, `-webkit-touch-callout: none`).
 
+### 11.7 PWA (T-037, ADR-0007)
+- `vite-plugin-pwa` u `vite.config.ts`: `strategies: 'generateSW'`, `registerType: 'autoUpdate'`,
+  `injectRegister: 'script'` (plugin ubacuje `registerSW.js` i `<link rel="manifest">` u `dist/index.html`;
+  izvorni `index.html` zato nema manifest link). SW (`dist/sw.js`) se registruje sa scope `/trka-reci/`.
+- Workbox: `globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}']` (precache celog `dist/`, ikonice uključene;
+  `includeManifestIcons: false` da nema duplih unosa), `navigateFallback: 'index.html'`, `cleanupOutdatedCaches`,
+  `clientsClaim: true` (SW preuzima stranicu već pri prvom učitavanju; `skipWaiting` dolazi od `autoUpdate`).
+- Manifest (`dist/manifest.webmanifest`): `id`/`start_url`/`scope` `/trka-reci/`, `name`/`short_name` "Trka reči",
+  `lang: sr-Latn-RS`, `display: standalone`, `orientation: any`, `theme_color: #E53935`, `background_color: #FFD54F`;
+  ikonice `generated/icon-192.png`, `generated/icon-512.png` (`any`) i `generated/icon-512.png` (`maskable`).
+- `public/icon.svg` (512×512, puna pozadina, auto unutar sigurnog kruga 40 % za maskable, bez `<text>` — broj je
+  putanja) → `scripts/gen-icons.mjs` (`prebuild`, `@resvg/resvg-js`, bez sistemskih fontova i bez mreže) →
+  `public/generated/{icon-192,icon-512,apple-touch-icon}.png` (u `.gitignore`).
+- `index.html`: `<meta name="theme-color" content="#E53935">`, `<link rel="icon" href="/icon.svg">`,
+  `<link rel="apple-touch-icon" sizes="180x180" href="/generated/apple-touch-icon.png">` (Vite dodaje base).
+- Testovi: `tests/infra/pwaIcons.test.ts` (ikonice, prebuild, gitignore, `index.html`), `e2e/pwa.spec.ts`
+  (`serviceWorkers: 'allow'`: manifest u `dist/`, registracija SW-a, offline reload + staza, `network` greška).
+
 ---
 
 ## 12. Backup i uvoz
@@ -1234,7 +1252,8 @@ Init script (`page.addInitScript`) pre učitavanja aplikacije:
   `waitForListening(page)` (čeka `data-phase="listening"` i `__fakeSpeech.listening`), `say(page, text)`.
 - Snimanje glasa u e2e: Chromium flagovi `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`
   + `permissions: ['microphone']`.
-- Service worker: `serviceWorkers: 'block'` podrazumevano; offline test (T-037) ga eksplicitno dozvoljava.
+- Service worker: `serviceWorkers: 'block'` podrazumevano; `e2e/pwa.spec.ts` (T-037) ga eksplicitno dozvoljava
+  (`test.use({ serviceWorkers: 'allow' })`) i offline simulira sa `context.setOffline(true)`.
 
 ### 13.3 Playwright konfiguracija
 - `webServer`: `npm run build && npm run preview -- --port 4173 --strictPort`, `baseURL: http://localhost:4173/trka-reci/`.
