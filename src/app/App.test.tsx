@@ -83,7 +83,7 @@ describe('App', () => {
     });
 
     it.each([
-      ['#/roditelj/nivoi/l2', 'parentLevelWords'],
+      ['#/roditelj/nivoi/l2/nova', 'wordNew'],
       ['#/roditelj/o-igri', 'parentAbout'],
     ])(
       'with the session %s shows a placeholder whose back arrow goes to the menu',
@@ -102,6 +102,29 @@ describe('App', () => {
         expect(parentSession.value).toBe(true);
       },
     );
+
+    it('with the session #/roditelj/nivoi shows the levels and #/roditelj/nivoi/l2 the words', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj/nivoi');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('parentLevels');
+      expect(screen.getByTestId('parent-levels')).toBeTruthy();
+      await goTo('#/roditelj/nivoi/l2');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('parentLevelWords');
+      expect(screen.getByTestId('parent-level-words').getAttribute('data-level-id')).toBe('l2');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('back'));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/roditelj/nivoi');
+      expect(screen.getByTestId('parent-levels')).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('back'));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/roditelj');
+      expect(parentSession.value).toBe(true);
+    });
 
     it('"Nazad na igru" goes home and the parent routes are guarded again', async () => {
       render(withServices(<App />));

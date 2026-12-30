@@ -1,0 +1,86 @@
+/* LevelWordsScreen: rows with the word (link to the editor) and up/down/delete buttons. */
+.parent-words__row {
+  gap: 6px;
+}
+
+.parent-words__link {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--touch-min-parent);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.parent-words__image {
+  flex: none;
+  width: 40px;
+  font-size: 2rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.parent-words__text {
+  overflow: hidden;
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parent-words__recording {
+  flex: none;
+  font-size: 1.25rem;
+}
+
+.parent-words__actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.parent-words__actions .parent-screen__button {
+  padding: 8px;
+}
+
+.parent-words__add {
+  align-self: flex-start;
+}
+
+.parent-words__dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.parent-words__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--color-card-bg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.parent-words__dialog h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.parent-words__dialog p {
+  margin: 0;
+}
+
+.parent-words__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

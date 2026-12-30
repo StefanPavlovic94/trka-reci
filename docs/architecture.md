@@ -751,6 +751,19 @@ Hash router (`#/...`, ADR-0002). Rute:
   Backup i uvoz (`#/roditelj/backup`), O igri, i dugme "Nazad na igru" (briše sesiju, `#/`). Dok ekrani
   roditeljskog dela ne postoje, njihove rute prikazuju privremeni placeholder čija strelica nazad vodi na
   `#/roditelj` (`PARENT_HOME_HASH`).
+- **LevelsScreen** (`ui/screens/parent/LevelsScreen.tsx`, `data-testid="parent-levels"`, T-023): strelica nazad
+  → `#/roditelj`; kartica po nivou (`parent-level-<levelId>`): naziv kao link na `#/roditelj/nivoi/:levelId`,
+  broj reči (`word-count`, iz signala `wordCounts`, koji ekran osvežava `refreshWordCounts` pri ulasku) i prekidač
+  `role="switch"` "Otključan: <naziv>" → `setUnlocked(await repo.getProgress(), …)` → `repo.saveProgress` →
+  signal `progress`. `l1` je uvek uključen i onemogućen; nivo bez reči nosi napomenu da se ne može igrati.
+- **LevelWordsScreen** (`ui/screens/parent/LevelWordsScreen.tsx`, `data-testid="parent-level-words"`, T-023):
+  strelica nazad → `#/roditelj/nivoi`; red po reči (`word-row-<wordId>`) je link na `#/roditelj/rec/<encodeURIComponent(id)>`
+  sa slikom (emoji; za `kind: 'media'` privremeno 🖼️ dok T-025 ne uvede `WordImage`), tekstom i oznakom snimka
+  (`has-recording`, `aria-label` "ima snimak"); dugmad "Pomeri gore/dole: <tekst>" (zamena sa susedom →
+  `repo.reorderWords`) i "Obriši: <tekst>" → dijalog potvrde (`role="alertdialog"`, `confirm-delete`, fokus na
+  "Otkaži", Escape zatvara) → `repo.deleteWord`. Posle svake izmene lista se ponovo čita iz repo-a i zove se
+  `refreshWordCounts` (početni ekran zaključava nivo bez reči). Dok izmena traje, dugmad su onemogućena; greška →
+  inline `role="alert"`. Link "Dodaj reč" → `#/roditelj/nivoi/:levelId/nova`.
 - **ParentGate**: `HoldButton` (zupčanik, `data-testid="parent-gear"`) — `pointerdown` pokreće timer
   3000 ms (realno vreme, ne `timeScale`), `pointerup/leave/cancel` pre isteka poništava; dodir bez
   držanja ne radi ništa. Posle 3 s otvara `PinPad` (overlay, cifre 0–9, brisanje, "Otkaži"); tačan
@@ -885,7 +898,8 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `back` | strelica nazad |
 
 Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { name: 'Sačuvaj' })`), testid samo
-gde je potrebno (`word-row-<wordId>`, `stats-row-<wordId>`).
+gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `parent-level-words`,
+`word-row-<wordId>` + `has-recording`, `confirm-delete`, `stats-row-<wordId>`).
 
 ---
 

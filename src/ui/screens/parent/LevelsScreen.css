@@ -1,0 +1,51 @@
+/* LevelsScreen: one card per level — name (link to its words), word count, lock switch. */
+.parent-levels__card {
+  flex-wrap: wrap;
+}
+
+.parent-levels__swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--level-color);
+}
+
+.parent-levels__link {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--touch-min-parent);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.parent-levels__name {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.parent-levels__count {
+  font-size: 0.9375rem;
+  color: #616161;
+}
+
+.parent-levels__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min-parent);
+  cursor: pointer;
+}
+
+.parent-levels__switch input {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--color-focus);
+}
+
+.parent-levels__card .parent-screen__note {
+  flex-basis: 100%;
+}

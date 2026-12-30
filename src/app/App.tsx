@@ -5,6 +5,8 @@ import { HomeScreen } from '../ui/screens/HomeScreen';
 import { RaceScreen } from '../ui/screens/RaceScreen';
 import { PlaceholderScreen } from '../ui/screens/PlaceholderScreen';
 import { ParentHome } from '../ui/screens/parent/ParentHome';
+import { LevelsScreen } from '../ui/screens/parent/LevelsScreen';
+import { LevelWordsScreen } from '../ui/screens/parent/LevelWordsScreen';
 import {
   HOME_HASH,
   PARENT_HOME_HASH,
@@ -28,8 +30,12 @@ function screenFor(route: Route) {
       return <RaceScreen key={route.levelId} levelId={route.levelId} />;
     case 'parentHome':
       return <ParentHome />;
+    case 'parentLevels':
+      return <LevelsScreen />;
+    case 'parentLevelWords':
+      return <LevelWordsScreen key={route.levelId} levelId={route.levelId} />;
     default:
-      // Parent screens (T-023+) go back to the parent menu; the garage (T-029/T-030) goes home.
+      // Parent screens (T-024+) go back to the parent menu; the garage (T-029/T-030) goes home.
       return (
         <PlaceholderScreen
           name={route.name}

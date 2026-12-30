@@ -1,0 +1,100 @@
+/* Shared layout of the parent screens (lists, plain text, buttons ≥ 48 px). */
+.parent-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  color: var(--color-text);
+}
+
+.parent-screen__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.parent-screen__title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.parent-screen__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parent-screen__card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: var(--touch-min-parent);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--color-card-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.parent-screen__note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #616161;
+}
+
+.parent-screen__alert {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff3e0;
+  color: #5d4037;
+}
+
+.parent-screen__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--touch-min-parent);
+  min-height: var(--touch-min-parent);
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #eceff1;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.parent-screen__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.parent-screen__button--primary {
+  background: var(--color-focus);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.parent-screen__button--danger {
+  background: #6d4c41;
+  color: #ffffff;
+}
+
+.parent-screen a:focus-visible,
+.parent-screen button:focus-visible,
+.parent-screen input:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
