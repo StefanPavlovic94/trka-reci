@@ -132,6 +132,14 @@ export class MemoryRepository implements Repository {
     this.seeded = true;
   }
 
+  async importWords(words: Word[], media: MediaRecord[]): Promise<void> {
+    // Validate and copy everything first; only then write (all or nothing).
+    const newMedia = media.map((m) => [requireKey(m.id, 'media'), copyMedia(m)] as const);
+    const newWords = words.map((w) => [requireKey(w.id, 'word'), copyWord(w)] as const);
+    for (const [id, m] of newMedia) this.media.set(id, m);
+    for (const [id, w] of newWords) this.words.set(id, w);
+  }
+
   async seedOnce(data: SeedData): Promise<boolean> {
     if (this.seeded) return false;
     const words = data.words.map((w) => [requireKey(w.id, 'word'), copyWord(w)] as const);

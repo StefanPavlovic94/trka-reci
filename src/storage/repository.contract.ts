@@ -425,6 +425,60 @@ export function runRepositoryContract(name: string, factory: RepositoryFactory):
       });
     });
 
+    describe('importWords', () => {
+      async function fillExisting() {
+        await repo.saveWord(
+          makeWord({ id: 'old', order: 0, image: { kind: 'media', mediaId: 'img-old' } }),
+        );
+        await repo.putMedia(makeMedia('img-old', 'image', 'stara slika'));
+        await repo.addStat('old', '2026-01-01', { shown: 2 });
+      }
+
+      const imported = () => ({
+        words: [
+          makeWord({ id: 'g1', order: 1, image: { kind: 'media', mediaId: 'img-g1' } }),
+          makeWord({ id: 'g2', order: 2, passPhrases: ['iba'], recordingId: 'rec-g2' }),
+        ],
+        media: [makeMedia('img-g1', 'image', 'sunce'), makeMedia('rec-g2', 'audio', 'riba')],
+      });
+
+      it('adds the words and their media; existing data stays as it was', async () => {
+        await fillExisting();
+        const { words, media } = imported();
+        await repo.importWords(words, media);
+        expect((await repo.listWords('l3')).map((w) => w.id)).toEqual(['old', 'g1', 'g2']);
+        expect(await repo.getWord('g2')).toEqual(imported().words[1]);
+        expect(await (await repo.getMedia('img-g1'))!.blob.text()).toBe('sunce');
+        expect((await repo.getMedia('rec-g2'))!.kind).toBe('audio');
+        expect(await (await repo.getMedia('img-old'))!.blob.text()).toBe('stara slika');
+        expect(await repo.listStats()).toHaveLength(1);
+      });
+
+      it('does not share objects with the caller', async () => {
+        const { words, media } = imported();
+        await repo.importWords(words, media);
+        words[0].passPhrases.push('x');
+        words[0].text = 'promenjeno';
+        expect(await repo.getWord('g1')).toEqual(imported().words[0]);
+      });
+
+      it('accepts empty lists', async () => {
+        await fillExisting();
+        const before = await normalizedSnapshot(repo);
+        await repo.importWords([], []);
+        expect(await normalizedSnapshot(repo)).toEqual(before);
+      });
+
+      it('is atomic: a record without a valid key writes nothing', async () => {
+        await fillExisting();
+        const before = await normalizedSnapshot(repo);
+        const { words, media } = imported();
+        words.push({ ...words[0], id: undefined } as unknown as Word);
+        await expect(repo.importWords(words, media)).rejects.toThrow();
+        expect(await normalizedSnapshot(repo)).toEqual(before);
+      });
+    });
+
     describe('seedOnce', () => {
       const data = () => ({
         words: [makeWord({ id: 's1', order: 0 }), makeWord({ id: 's2', order: 1 })],

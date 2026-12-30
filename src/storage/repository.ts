@@ -63,6 +63,12 @@ export interface Repository {
    * first-run seed never overwrites imported data.
    */
   replaceAll(snapshot: RepositorySnapshot): Promise<void>;
+  // .gtb import
+  /**
+   * Writes `media` and `words` (insert or update) in one transaction, all or nothing: if any record
+   * is invalid nothing is written. Other words, media and data stay untouched.
+   */
+  importWords(words: Word[], media: MediaRecord[]): Promise<void>;
   // first run
   /**
    * If the store has never been seeded: writes `data` and the `seeded` mark in one transaction and
