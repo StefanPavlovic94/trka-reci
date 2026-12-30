@@ -36,7 +36,11 @@ export default defineConfig({
       reporter: ['text', 'html'],
       // Lines threshold for the pure game logic (architecture §13.1).
       // Per-module thresholds required by individual tasks are listed as globs.
-      thresholds: { lines: 90, 'src/core/backup/**': { lines: 90 } },
+      thresholds: {
+        lines: 90,
+        'src/core/backup/**': { lines: 90 },
+        'src/core/gtb/**': { lines: 90 },
+      },
     },
   },
 });

@@ -1159,8 +1159,20 @@ Ovo je jedini "test hook" u produkcionom kodu.
 - `parseGtb(text)` validira: `app === "govorni-trener"`, `format === "gtb-json"`, `version === 1`, `speechCards` je niz,
   svaka kartica ima neprazan string `word`; `easyCards` opciono niz. Greška → `{ ok:false, error }` sa jasnom porukom
   (npr. "Fajl nije iz aplikacije Govorni trener.", "Nepodržana verzija fajla.", "Fajl nije ispravan JSON.").
-- `gtbToWordDrafts(gtb, { includeEasy })` → nacrti reči sortirani po `order` (speech pa easy): `text = word`,
-  `passPhrases` (samo speech), `imageUrl?`, `audioUrl?`.
+  Redosled provera: JSON → objekat sa `app` → `format` → `version` → `speechCards` niz → `easyCards` (nedostaje/`null`
+  = prazno, inače niz) → kartice redom (objekat, neprazan `word` posle trim-a; `passPhrases` nedostaje ili niz). Prva
+  greška se vraća. Poruke su u konstanti `GTB_ERRORS` u `gtbFormat.ts` (npr. „Kartica br. 2 nema reč.", „Laka kartica
+  br. 1 nema reč."); UI prikazuje `result.error` bez izmene.
+- Opciona polja su blaga (ne obaraju uvoz): `id` nedostaje → `''`; `order` nedostaje/nije broj → pozicija u nizu;
+  `passPhrases` se trim-uju, a prazne i ne-string stavke odbacuju; `imageUrl`/`audioUrl` se zadržavaju samo ako su
+  (posle trim-a) data URL ili `http(s)://` adresa — prazan ili drugi URL (`javascript:`, `file:`…) = kartica bez
+  slike/snimka; `soundText` (samo easy) se čuva, ali se nikad ne koristi kao lista za prolaz. Nepoznata polja se odbacuju.
+- Tipovi: `GtbSpeechCard`, `GtbEasyCard`, `GtbFile`, `ParseGtbResult`, `GtbWordDraft`.
+- `gtbToWordDrafts(gtb, { includeEasy })` → nacrti reči sortirani po `order` (speech pa easy; stabilno): `text = word`,
+  `passPhrases` (samo speech; easy uvek `[]`), `imageUrl?`, `audioUrl?`, `source: 'speech' | 'easy'`. Nivo, id i
+  `order` nove reči bira UI. Izlaz ne deli objekte sa ulazom. Pokrivenost `src/core/gtb` ≥ 90 % (prag u `vite.config.ts`).
+- `e2e/fixtures/primer.gtb`: izmišljen primer — 3 speech kartice (`sunce`, `riba`, `kapa`: SVG data URL slike, `riba`
+  ima data URL snimak (WAV), `kapa` ima http URL slike) i 2 easy (`krava`, `ovca`); reči ne postoje u podrazumevanom l3.
 - UI (BackupScreen): izbor fajla, izbor nivoa, checkbox "Uvezi i lake kartice"; data URL → Blob; http(s) →
   `fetch` (neuspeh → podrazumevani emoji 🖼️ / bez snimka, i broji se u izveštaju). Reči čiji normalizovan tekst već
   postoji u izabranom nivou se preskaču. Nove reči se dodaju na kraj nivoa. Ceo upis je jedna transakcija posle
