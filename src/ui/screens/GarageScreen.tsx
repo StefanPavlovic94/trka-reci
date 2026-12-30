@@ -23,12 +23,12 @@ import { strings } from '../strings';
 import { NO_STICKER, NO_STRIPE, garageGroups, type GarageTile } from './garageView';
 import './GarageScreen.css';
 
-/** Horn colors, so the horns look different (bell, rim). */
-const HORN_COLORS: Record<string, { bell: string; rim: string }> = {
-  [BASIC_HORN]: { bell: '#B0BEC5', rim: '#607D8B' },
-  'horn-high': { bell: '#FFC107', rim: '#FF8F00' },
-  'horn-low': { bell: '#A1887F', rim: '#5D4037' },
-  'horn-melody': { bell: '#BA68C8', rim: '#7B1FA2' },
+/** Horn colors, so the horns look different (bell, rim, neck). */
+const HORN_COLORS: Record<string, { bell: string; rim: string; neck: string }> = {
+  [BASIC_HORN]: { bell: '#B0BEC5', rim: '#607D8B', neck: '#78909C' },
+  'horn-high': { bell: '#FFC107', rim: '#FF8F00', neck: '#FFB300' },
+  'horn-low': { bell: '#A1887F', rim: '#5D4037', neck: '#6D4C41' },
+  'horn-melody': { bell: '#BA68C8', rim: '#7B1FA2', neck: '#8E24AA' },
 };
 
 const GROUP_LABELS = {

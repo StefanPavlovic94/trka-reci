@@ -1024,7 +1024,7 @@ Hash router (`#/...`, ADR-0002). Rute:
   se kao prazan slot / osnovna truba. Dodir: traka/nalepnica → `selectReward`, `no-*` → `clearSlot(kind)`, truba →
   `selectReward` + puštanje. Novi izbor odmah ide u signal `garage` (početni ekran i staza ga crtaju) i upisuje se
   `repo.saveGarage` (upisi idu redom dodira; isti izbor se ne upisuje ponovo; greška upisa se samo loguje — dete ne
-  vidi grešku). Izabrana pločica ima zeleni okvir. `HornIcon` prima boje (`bell`, `rim`) da se trube razlikuju.
+  vidi grešku). Izabrana pločica ima zeleni okvir. `HornIcon` prima boje (`bell`, `rim`, `neck`) da se trube razlikuju.
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
 
