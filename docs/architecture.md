@@ -837,6 +837,19 @@ Hash router (`#/...`, ADR-0002). Rute:
   greške → "Snimanje nije uspelo…"; bez podrške (`recorder.supported=false`) napomena i bez "Snimi" (sačuvani snimak
   se i dalje može pustiti/obrisati). Izlazak iz editora zaustavlja snimanje (oslobađa mikrofon) i puštanje.
   Na stazi kontroler pušta snimak umesto sinteze, a pri poslednjem ponavljanju sporo (`ClipPlayer` `slow` → 0,75).
+- **SettingsScreen** (`ui/screens/parent/SettingsScreen.tsx`, `data-testid="parent-settings"`, T-027): strelica nazad →
+  `#/roditelj`. Forma "Igra" (polja se menjaju lokalno, upis tek na **Sačuvaj**): "Ime auta" (obavezno, ≤ 20 znakova),
+  "Broj na autu" (tekst `inputmode="numeric"`, ceo broj 0–99), "Ime deteta (nije obavezno)" (≤ 20 znakova; napomena da
+  se koristi samo u izgovorenoj pohvali i ostaje na uređaju; prazno = pohvala bez imena), radio grupa "Osetljivost
+  prepoznavanja" (Strogo/Srednje/Tolerantno), `<select>` "Broj pokušaja pre nego što auto ipak krene" (samo 1–5) i
+  prekidač `role="switch"` "Koristi mikrofon". Neispravno polje → inline `role="alert"` i Sačuvaj onemogućeno.
+  Zasebna forma "Promena PIN-a": "Novi PIN" i "Ponovite novi PIN" (`type="password"`, `inputmode="numeric"`) i dugme
+  "Promeni PIN"; PIN koji nije `PIN_PATTERN` (4–6 cifara) ili nepoklapanje unosa → `role="alert"`, PIN se ne menja;
+  menja se samo PIN (nesačuvane izmene forme "Igra" ostaju nesačuvane). Oba čuvanja: `settingsStore.save(...)` →
+  signal `settings` (uspeh `role="status"`, greška upisa → `role="alert"`). Početni ekran odmah prikazuje ime/broj auta,
+  `ParentGate` odmah traži novi PIN, a staza pri sledećem ulasku koristi osetljivost, pokušaje, mikrofon i imena
+  (`RaceScreen` čita `settings` pri ulasku). Čiste pomoćne funkcije (`parseCarNumber`, `validateCarName`,
+  `validateChildName`, `applyDraft`, `validatePinChange`) su u `ui/screens/parent/settingsForm.ts`.
 - **WordImage** (`ui/components/WordImage.tsx`, T-025): `{ image: WordImage, blob?, emojiClass?, photoClass?, testId? }`.
   Emoji → `<span aria-hidden>`; `media` → čita `MediaRecord` iz `AppServices.repo` i prikazuje `<img alt="">` preko
   object URL-a; `blob` (nesačuvana slika editora) ima prednost nad sačuvanom. URL se oslobađa (`revokeObjectURL`) pri
@@ -980,7 +993,7 @@ Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { nam
 gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `parent-level-words`,
 `word-row-<wordId>` + `has-recording`, `confirm-delete`, `word-editor` + `data-mode`, `pass-phrase-chip`,
 `word-picture` + `data-image-kind`, `word-picture-image`, `word-image` (slika u redu liste), `recording-state` +
-`data-recording`, `recording-now`, `recording-playing`, `stats-row-<wordId>`).
+`data-recording`, `recording-now`, `recording-playing`, `parent-settings`, `stats-row-<wordId>`).
 
 ---
 
