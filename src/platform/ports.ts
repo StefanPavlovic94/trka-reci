@@ -22,6 +22,11 @@ export interface SpeechRecognizer {
   start(): void;
   /** Idempotent; turns automatic restart off. */
   stop(): void;
+  /**
+   * Drops what was heard so far: the utterance in progress (e.g. the car's own voice) and any that
+   * starts within a short grace period never reaches `onResult`. Recognition keeps running.
+   */
+  ignoreCurrent(): void;
   onResult: ((alternatives: string[], isFinal: boolean) => void) | null;
   onError: ((e: RecognizerError) => void) | null;
 }

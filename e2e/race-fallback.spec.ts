@@ -267,10 +267,10 @@ test(`silence (no speech at all): after ${MAX} scaled silence timeouts the car m
   const said = await utterances(page);
   expectFallbackSpeech(said, MAX);
   expect(said.some((u) => PRAISE.test(u.text))).toBe(false);
-  // The microphone was opened once per attempt.
-  expect(
-    await page.evaluate(() => (window as unknown as FakeWindow).__fakeSpeech.startCount),
-  ).toBeGreaterThanOrEqual(MAX);
+  // The microphone stays on for the whole race: opened once, not once per attempt.
+  expect(await page.evaluate(() => (window as unknown as FakeWindow).__fakeSpeech.startCount)).toBe(
+    1,
+  );
 
   const t = await timeline(page);
   expect(attemptsOf(t, 0)).toEqual([1, 2, 3]);
