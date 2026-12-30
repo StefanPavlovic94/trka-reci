@@ -101,14 +101,6 @@ export function createRaceController(
 
   let started = false;
   let disposed = false;
-  /**
-   * The microphone stays on for the whole race (starting it per flag took seconds on Android and
-   * missed a child who answers right away). Results reach the reducer only while it listens; the
-   * last one heard between the end of the word and the start of listening is replayed then.
-   */
-  let accepting = false;
-  let collecting = false;
-  let pending: { alternatives: string[]; isFinal: boolean } | null = null;
   /** Bumped by every speakWord / cancelSpeech / dispose; a stale speech never sends SPEECH_ENDED. */
   let speechGeneration = 0;
   const timers = new Map<TimerId, number>();
@@ -134,12 +126,6 @@ export function createRaceController(
           if (disposed) break;
           run(effect);
         }
-        // The microphone turns off at the finish line.
-        if (
-          config.micEnabled &&
-          (step.state.phase === 'finishing' || step.state.phase === 'finished')
-        )
-          recognizer.stop();
       }
     } finally {
       queue.length = 0;
@@ -159,21 +145,10 @@ export function createRaceController(
         cancelSpeech();
         break;
       case 'startListening':
-        if (!config.micEnabled) break;
-        recognizer.start();
-        accepting = true;
-        collecting = false;
-        if (pending) {
-          const heard = pending;
-          pending = null;
-          dispatch({ type: 'RESULT', ...heard });
-        }
+        if (config.micEnabled) recognizer.start();
         break;
       case 'stopListening':
-        if (!config.micEnabled) break;
-        accepting = false;
-        collecting = false;
-        pending = null;
+        if (config.micEnabled) recognizer.stop();
         break;
       case 'startTimer':
         startTimer(effect.id, effect.ms);
@@ -217,14 +192,7 @@ export function createRaceController(
       if (!isCurrent()) return;
       if (blob) await clipPlayer.play(blob, { slow });
       else await synth.speak(word.text, { slow, stretch: level.stretchTts });
-      if (!isCurrent()) return;
-      if (config.micEnabled) {
-        // What the microphone heard so far is the car itself; the child's answer comes next.
-        recognizer.ignoreCurrent();
-        pending = null;
-        collecting = !accepting;
-      }
-      dispatch({ type: 'SPEECH_ENDED' });
+      if (isCurrent()) dispatch({ type: 'SPEECH_ENDED' });
     })().catch(logError);
   }
 
@@ -286,17 +254,11 @@ export function createRaceController(
     console.error('[raceController]', e);
   }
 
-  const onResult: SpeechRecognizer['onResult'] = (alternatives, isFinal) => {
-    if (accepting) dispatch({ type: 'RESULT', alternatives, isFinal });
-    else if (collecting) pending = { alternatives, isFinal };
-  };
+  const onResult: SpeechRecognizer['onResult'] = (alternatives, isFinal) =>
+    dispatch({ type: 'RESULT', alternatives, isFinal });
   const onError: SpeechRecognizer['onError'] = (error) => {
-    if (!MIC_UNAVAILABLE_ERRORS.includes(error)) return;
-    accepting = false;
-    collecting = false;
-    pending = null;
-    recognizer.stop();
-    dispatch({ type: 'MIC_UNAVAILABLE', reason: error });
+    if (MIC_UNAVAILABLE_ERRORS.includes(error))
+      dispatch({ type: 'MIC_UNAVAILABLE', reason: error });
   };
   recognizer.onResult = onResult;
   recognizer.onError = onError;
@@ -312,8 +274,6 @@ export function createRaceController(
       if (disposed) return;
       const picked = pickRaceWords(words, totalsByWord(stats), deps.rng ?? Math.random);
       raceState.value = initRace(levelId, picked, config);
-      // Warm the microphone up while the car says the first word.
-      if (config.micEnabled) recognizer.start();
       dispatch({ type: 'START' });
     },
     confirm: () => dispatch({ type: 'PARENT_CONFIRM' }),

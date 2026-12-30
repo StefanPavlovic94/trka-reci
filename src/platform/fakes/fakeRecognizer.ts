@@ -9,7 +9,6 @@ export class FakeRecognizer implements SpeechRecognizer {
   /** How many times start() was called (including idempotent repeats). */
   startCount = 0;
   stopCount = 0;
-  ignoreCount = 0;
 
   constructor(readonly supported: boolean = true) {}
 
@@ -25,10 +24,6 @@ export class FakeRecognizer implements SpeechRecognizer {
   stop(): void {
     this.stopCount++;
     this.started = false;
-  }
-
-  ignoreCurrent(): void {
-    this.ignoreCount++;
   }
 
   /** Emits a result (to `onResult`) as the browser would; final by default. */
