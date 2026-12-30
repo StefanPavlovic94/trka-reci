@@ -83,10 +83,23 @@ describe('App', () => {
       expect(screen.getByTestId('parent-home')).toBeTruthy();
     });
 
-    it.each([
-      ['#/roditelj/podesavanja', 'parentSettings'],
-      ['#/roditelj/o-igri', 'parentAbout'],
-    ])(
+    it('with the session #/roditelj/podesavanja shows the settings; the back arrow goes to the menu', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj/podesavanja');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('parentSettings');
+      expect(screen.getByTestId('parent-settings')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Podešavanja');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('back'));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/roditelj');
+      expect(screen.getByTestId('parent-home')).toBeTruthy();
+      expect(parentSession.value).toBe(true);
+    });
+
+    it.each([['#/roditelj/o-igri', 'parentAbout']])(
       'with the session %s shows a placeholder whose back arrow goes to the menu',
       async (hash, name) => {
         render(withServices(<App />));

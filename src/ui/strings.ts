@@ -140,6 +140,41 @@ export const strings = {
     loadFailed: 'Reč nije moguće učitati.',
     saveFailed: 'Čuvanje nije uspelo. Pokušajte ponovo.',
   },
+  parentSettings: {
+    /** SettingsScreen (#/roditelj/podesavanja). */
+    title: 'Podešavanja',
+    game: 'Igra',
+    carName: 'Ime auta',
+    carNameEmpty: 'Unesite ime auta.',
+    carNameTooLong: (max: number) => `Ime auta može imati najviše ${max} znakova.`,
+    carNumber: 'Broj na autu',
+    carNumberHint: 'Ceo broj od 0 do 99.',
+    carNumberInvalid: 'Broj na autu mora biti ceo broj od 0 do 99.',
+    childName: 'Ime deteta (nije obavezno)',
+    childNameHint: (carName: string) =>
+      `Koristi se samo u pohvali koju ${carName} izgovara, npr. „Bravo, <ime>!“. Ako ostane prazno, pohvala je bez imena. Ime ostaje samo na ovom uređaju.`,
+    childNameTooLong: (max: number) => `Ime deteta može imati najviše ${max} znakova.`,
+    sensitivity: 'Osetljivost prepoznavanja',
+    sensitivityHint:
+      'Strogo traži skoro tačan izgovor, tolerantno prihvata i približne pokušaje. Prvi nivo (zvuci auta) je uvek tolerantan.',
+    sensitivityOption: { strict: 'Strogo', medium: 'Srednje', tolerant: 'Tolerantno' },
+    maxAttempts: 'Broj pokušaja pre nego što auto ipak krene',
+    maxAttemptsHint: 'Posle toliko neuspelih pokušaja auto ponovi reč sporije i krene dalje.',
+    micEnabled: 'Koristi mikrofon',
+    micEnabledHint:
+      'Ako je mikrofon isključen, auto kreće samo kad dodirnete palac (roditeljska potvrda).',
+    save: 'Sačuvaj',
+    saved: 'Podešavanja su sačuvana.',
+    saveFailed: 'Čuvanje nije uspelo. Pokušajte ponovo.',
+    pin: 'Promena PIN-a',
+    pinHint: 'PIN štiti ulaz u roditeljski deo. Ima 4 do 6 cifara.',
+    pinNew: 'Novi PIN',
+    pinRepeat: 'Ponovite novi PIN',
+    pinChange: 'Promeni PIN',
+    pinFormat: 'PIN mora imati od 4 do 6 cifara (samo brojevi). PIN nije promenjen.',
+    pinMismatch: 'Dva unosa PIN-a se ne poklapaju. PIN nije promenjen.',
+    pinChanged: 'PIN je promenjen.',
+  },
   placeholder: {
     /** Temporary screens until the real ones exist. */
     screen: 'Ekran u izradi',

@@ -1,0 +1,94 @@
+/* SettingsScreen: general settings form and the PIN change form (touch targets ≥ 48 px). */
+.parent-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.parent-settings__field,
+.parent-settings__fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.parent-settings__fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #cfd8dc;
+  border-radius: 12px;
+}
+
+.parent-settings__label {
+  font-weight: 600;
+}
+
+.parent-settings__subtitle {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.parent-settings__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--touch-min-parent);
+  padding: 8px 12px;
+  border: 1px solid #90a4ae;
+  border-radius: 10px;
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.125rem;
+}
+
+.parent-settings__input--short {
+  width: 8em;
+}
+
+.parent-settings__input[aria-invalid='true'] {
+  border-color: #6d4c41;
+}
+
+.parent-settings__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.parent-settings__choice,
+.parent-settings__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min-parent);
+  cursor: pointer;
+}
+
+.parent-settings__choice {
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #eceff1;
+}
+
+.parent-settings__choice input,
+.parent-settings__switch input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-focus);
+}
+
+.parent-settings__status {
+  margin: 0;
+  color: #2e7d32;
+}
+
+.parent-settings__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.parent-screen select:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
