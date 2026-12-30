@@ -57,8 +57,8 @@ test('5 successes on l1 → trophy with fanfare and praise, home button → l2 u
   await playWholeRace(page, L1_WORDS);
 
   await expect(page.getByTestId('trophy')).toBeVisible();
-  await expect(page.getByTestId('reward-new')).toBeAttached();
-  await expect(page.getByTestId('reward-new')).toBeEmpty();
+  // The first finished race brings the first reward (details in rewards.spec.ts).
+  await expect(page.getByTestId('reward-new')).toBeVisible();
   // Praise with the car's name after the fanfare (FINISH_DONE: sfx fanfare + speakPhrase).
   await expect
     .poll(async () => (await spokenTexts(page)).at(-1))
@@ -106,7 +106,7 @@ for (const viewport of [
   { name: 'portrait', width: 412, height: 915 },
   { name: 'landscape', width: 915, height: 412 },
 ] as const) {
-  test(`${viewport.name} ${viewport.width}×${viewport.height}: at the finish the camera followed the car; trophy and home button are on top of the track`, async ({
+  test(`${viewport.name} ${viewport.width}×${viewport.height}: at the finish the camera followed the car; trophy, new reward and home button are on top of the track`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -122,17 +122,21 @@ for (const viewport of [
         const finish = await box(page.getByTestId('finish-line'));
         const trophy = await box(page.getByTestId('trophy'));
         const home = await box(page.getByTestId('go-home'));
+        const reward = await box(page.getByTestId('reward-new'));
         return {
           carInside: isInside(car, viewport),
           finishInside: isInside(finish, viewport),
           trophyInside: isInside(trophy, viewport),
           homeInside: isInside(home, viewport),
+          rewardInside: isInside(reward, viewport),
           // The finish overlay stays clear of Kiki.
           trophyOverCar: overlaps(trophy, car),
           homeOverCar: overlaps(home, car),
+          rewardOverCar: overlaps(reward, car),
           // Nothing of the track covers them.
           trophyOnTop: await isOnTop(page, 'trophy'),
           homeOnTop: await isOnTop(page, 'go-home'),
+          rewardOnTop: await isOnTop(page, 'reward-new'),
         };
       })
       .toEqual({
@@ -140,10 +144,13 @@ for (const viewport of [
         finishInside: true,
         trophyInside: true,
         homeInside: true,
+        rewardInside: true,
         trophyOverCar: false,
         homeOverCar: false,
+        rewardOverCar: false,
         trophyOnTop: true,
         homeOnTop: true,
+        rewardOnTop: true,
       });
 
     // A big touch target (≥ 64 px, architecture §10).

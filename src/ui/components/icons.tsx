@@ -94,3 +94,28 @@ export function ThumbUpIcon() {
     </svg>
   );
 }
+
+/** Horn (trumpet-like bell with a squeeze bulb), for the horn rewards. */
+export function HornIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <circle cx="9" cy="24" r="7" fill="#E53935" />
+      <rect x="14" y="21" width="12" height="6" rx="2" fill="#FFB300" />
+      <path
+        d="M24 21 L42 9 Q45 24 42 39 L24 27 Z"
+        fill="#FFC107"
+        stroke="#FF8F00"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M44 16 Q47 24 44 32"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="2"
+        stroke-linecap="round"
+        opacity="0.8"
+      />
+    </svg>
+  );
+}

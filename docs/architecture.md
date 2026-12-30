@@ -670,8 +670,11 @@ Detalji controllera (T-016):
   Recognizer je deljen (`AppServices`), pa `dispose()` skida `onResult`/`onError` samo ako ih nije preuzela novija vožnja.
 - Upisi u repo idu serijski (`recordStat`: `addStat(wordId, localDate(now), {[kind]: 1}, uspeh ? ISO(now) : —)`;
   `completeRace`: `getProgress` → `progress.completeRace` → `saveProgress` → `onRaceCompleted(progress)`, npr. da UI
-  osveži signal `progress`). Greška upisa se loguje (`console.error`) i ne zaustavlja igru. Dodela nagrade
-  (`rewards.grantNext` + `saveGarage`) dolazi u T-029.
+  osveži signal `progress`). Greška upisa se loguje (`console.error`) i ne zaustavlja igru.
+- Nagrada (T-029): posle `saveProgress` u istom serijskom upisu `getGarage` → `grantNext(garage,
+  progress.completedRaces)`; ako postoji nova nagrada → `saveGarage` → signal kontrolera `newReward` (`Reward | null`,
+  prikaz na pehar ekranu) → `options.onGarageChanged?(garage)` (UI osvežava signal `garage`). Bez nove nagrade (katalog
+  potrošen) garaža se ne upisuje i `newReward` ostaje `null`; neuspeo upis garaže se loguje, napredak ostaje sačuvan.
 
 ---
 
@@ -726,6 +729,20 @@ katalog ne potroši; posle toga pehar bez nove nagrade):
 `grantNext(garage, completedRaces)` → vraća novu nagradu (ili `null`) i ažuriran `Garage`
 (dodaje u `earnedRewardIds`; novu traku/nalepnicu automatski stavlja na auto). Izbor u garaži:
 `selectReward(garage, rewardId)` / `clearSlot(garage, kind)` — samo zarađene nagrade.
+
+Ugovor (`core/rewards/rewards.ts`, T-029; sve funkcije vraćaju nov `Garage`, ulaz se ne menja):
+- `REWARDS: readonly Reward[]` (zamrznut, redosled tabele), `BASIC_HORN = 'horn-basic'`, `getReward(id)`,
+  `rewardForRace(n)` (`REWARDS[n-1]`, inače `undefined`).
+- `grantNext(garage, completedRaces): { reward: Reward | null; garage }` — `completedRaces` je broj završenih vožnji
+  **posle** ove (1 → `stripe-yellow`, 12 → `horn-melody`, 13+ i ≤ 0 → `null`). Truba se samo dodaje u
+  `earnedRewardIds` (izabrana truba se ne menja). Već zarađena nagrada se ne dodeljuje ponovo (`null`, garaža ista).
+- `selectReward(garage, rewardId)`: zarađena traka/nalepnica ide u svoj slot, zarađena truba (ili `BASIC_HORN`, uvek
+  dostupna) u `horn`; nezarađena ili nepoznata nagrada se odbija — vraća se nepromenjena garaža (bez izuzetka).
+  `isEarned(garage, rewardId)` je ista provera.
+- `clearSlot(garage, kind)`: `stripe`/`sticker` → `null`; `horn` → `BASIC_HORN`.
+- Prikaz: `carLook(garage) → { stripeColor, sticker }` (vrednosti izabranih nagrada za `Car`),
+  `hornSound(hornId): SfxName` (truba iz kataloga ili osnovna).
+- App signal `garage` (`app/state.ts`) puni `loadState` iz repo-a; početni ekran crta auto sa `carLook(garage)`.
 
 ### 9.4 Statistika (`stats`)
 - Po zastavici: tačno jedan `shown`; uspeh → tačno jedan `recognized` **ili** `confirmed`
@@ -948,11 +965,17 @@ Hash router (`#/...`, ADR-0002). Rute:
   deteta ako je uneto) i čuva napredak (`completeRace` → `onRaceCompleted` osvežava signal `progress`, pa početni
   ekran odmah prikazuje sledeću stazu otključanu). `RaceScreen` u fazi `finished` prikazuje sloj `race-finish`
   (`role="group"`, `aria-label` "Cilj! Pehar", iznad staze `z-index`): `Trophy` (`ui/components/Trophy.tsx`, SVG
-  zlatni pehar, `data-testid="trophy"`, iskače kratkom CSS animacijom), prazan slot `reward-new` (ikonu nove nagrade
-  dodaje T-029; prazan je skriven) i veliko okruglo dugme kućica `go-home` (`aria-label` "Kući", ≥ 96 px) →
+  zlatni pehar, `data-testid="trophy"`, iskače kratkom CSS animacijom), slot `reward-new` sa ikonom nove nagrade
+  (T-029, `data-reward-id`/`data-reward-kind`; bez nove nagrade prazan i skriven) i veliko okruglo dugme kućica `go-home` (`aria-label` "Kući", ≥ 96 px) →
   `navigate('#/', { replace: true })` (gest nazad na početnom ekranu ne pokreće ponovo završenu vožnju). Izlaskom se
   ekran demontira i vožnja se gasi (`dispose`), a započet upis napretka se završava. Raspored: uspravno sloj stoji
   gore, na nebu iznad auta; položeno desno od auta (auto je na ~35 % širine), pa pehar i dugme ne zaklanjaju Kikija.
+  Nagrada i kućica stoje u redu ispod pehara (staje u visinu položenog ekrana).
+- **Nova nagrada** (T-029): `RewardIcon` (`ui/components/RewardIcon.tsx`, `reward-icon`) na beloj kartici
+  (`clamp(80px, 20vmin, 112px)`, kratko iskakanje): traka = obojen zaobljen pravougaonik (`reward-stripe`, sa obrubom
+  da bela traka bude vidljiva), `aria-label` "Nova traka"; nalepnica = SVG crtež iz `ui/components/stickers.tsx`
+  (`StickerShape { sticker, number }`, oko koordinatnog početka u kutiji 40 × 40; `number` je broj auta), "Nova
+  nalepnica"; truba = dugme (≥ 64 px) sa `HornIcon`, "Nova truba", dodir → `sfx.play(hornSound(value))`.
 - **Roditeljska potvrda i mikrofon** (T-020): dugme palca `parent-confirm` (`aria-label` "Potvrdi pokušaj", SVG palac
   `ThumbUpIcon`) stoji dole levo (`safe-area` + 12 px, 72 px, `opacity` 0,6) i poziva `controller.confirm()`
   (`PARENT_CONFIRM`); na cilju (`finished`) se ne prikazuje. `MicBanner` (`ui/components/MicBanner.tsx`, prop `show` =
@@ -991,7 +1014,8 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `confetti` | konfete (~1 s posle zastavice) |
 | `parent-confirm` | palac |
 | `mic-banner` | poruka o mikrofonu |
-| `trophy`, `reward-new`, `go-home` | kraj staze |
+| `trophy`, `reward-new` + `data-reward-id`, `data-reward-kind`, `go-home` | kraj staze |
+| `reward-icon` + `data-reward-kind`, `reward-stripe` | ikona nagrade (traka: obojen pravougaonik) |
 | `garage-item-<rewardId>` + `data-selected` | garaža |
 | `back` | strelica nazad |
 
