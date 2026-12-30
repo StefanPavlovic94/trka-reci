@@ -4,7 +4,6 @@ import './app.css';
 import { HomeScreen } from '../ui/screens/HomeScreen';
 import { RaceScreen } from '../ui/screens/RaceScreen';
 import { GarageScreen } from '../ui/screens/GarageScreen';
-import { PlaceholderScreen } from '../ui/screens/PlaceholderScreen';
 import { ParentHome } from '../ui/screens/parent/ParentHome';
 import { LevelsScreen } from '../ui/screens/parent/LevelsScreen';
 import { LevelWordsScreen } from '../ui/screens/parent/LevelWordsScreen';
@@ -12,9 +11,9 @@ import { WordEditor } from '../ui/screens/parent/WordEditor';
 import { SettingsScreen } from '../ui/screens/parent/SettingsScreen';
 import { AboutScreen } from '../ui/screens/parent/AboutScreen';
 import { ProgressScreen } from '../ui/screens/parent/ProgressScreen';
+import { BackupScreen } from '../ui/screens/parent/BackupScreen';
 import {
   HOME_HASH,
-  PARENT_HOME_HASH,
   isHomeHash,
   isParentRoute,
   navigate,
@@ -25,7 +24,7 @@ import { parentSession } from './state';
 
 const HOME: Route = { name: 'home' };
 
-/** Route → screen. Screens that do not exist yet render a temporary placeholder. */
+/** Route → screen (every route has its screen). */
 function screenFor(route: Route) {
   switch (route.name) {
     case 'home':
@@ -49,16 +48,10 @@ function screenFor(route: Route) {
       return <SettingsScreen />;
     case 'parentProgress':
       return <ProgressScreen />;
+    case 'parentBackup':
+      return <BackupScreen />;
     case 'parentAbout':
       return <AboutScreen />;
-    default:
-      // Parent screens not built yet (backup) go back to the parent menu.
-      return (
-        <PlaceholderScreen
-          name={route.name}
-          backTo={isParentRoute(route) ? PARENT_HOME_HASH : HOME_HASH}
-        />
-      );
   }
 }
 

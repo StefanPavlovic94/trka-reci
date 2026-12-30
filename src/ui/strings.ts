@@ -235,6 +235,30 @@ export const strings = {
     pinMismatch: 'Dva unosa PIN-a se ne poklapaju. PIN nije promenjen.',
     pinChanged: 'PIN je promenjen.',
   },
+  parentBackup: {
+    /** BackupScreen (#/roditelj/backup), section "Backup" (.trka.json). */
+    title: 'Backup i uvoz',
+    backup: 'Backup',
+    backupHint:
+      'Izvoz čuva sve reči (sa slikama i snimcima), podešavanja, napredak, nagrade i statistiku u jedan fajl (.trka.json). Uvoz tog fajla vraća sve kako je bilo u trenutku izvoza.',
+    export: 'Izvezi',
+    exporting: 'Pravim backup…',
+    exported: (fileName: string) => `Backup je sačuvan kao „${fileName}“.`,
+    exportFailed: 'Izvoz nije uspeo. Pokušajte ponovo.',
+    import: 'Uvezi',
+    importing: 'Uvozim…',
+    importHint: 'Uvoz zamenjuje sve postojeće reči, podešavanja, napredak i statistiku.',
+    readFailed: 'Fajl nije moguće pročitati.',
+    mediaInvalid: 'Backup je oštećen: slika ili snimak nije ispravan. Podaci nisu promenjeni.',
+    confirmTitle: 'Uvoz backupa',
+    confirmText: 'Ovo će zameniti sve postojeće podatke. Nastaviti?',
+    confirmImport: 'Zameni',
+    cancel: 'Otkaži',
+    imported: (count: number) =>
+      `Backup je uvezen (${count} ${count % 10 === 1 && count % 100 !== 11 ? 'reč' : 'reči'}).`,
+    importCancelled: 'Uvoz je otkazan. Podaci nisu promenjeni.',
+    importFailed: 'Uvoz nije uspeo. Podaci nisu promenjeni.',
+  },
   parentAbout: {
     /** AboutScreen (#/roditelj/o-igri): a short guide for the parent. */
     title: 'O igri',
@@ -288,9 +312,5 @@ export const strings = {
         ],
       },
     ],
-  },
-  placeholder: {
-    /** Temporary screens until the real ones exist. */
-    screen: 'Ekran u izradi',
   },
 } as const;
