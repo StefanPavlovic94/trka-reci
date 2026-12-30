@@ -1051,6 +1051,17 @@ Hash router (`#/...`, ADR-0002). Rute:
   vidi grešku). Izabrana pločica ima zeleni okvir. `HornIcon` prima boje (`bell`, `rim`, `neck`) da se trube razlikuju.
 - Dečji ekrani: **bez teksta** (samo SVG/emoji); svaki interaktivni element ima `aria-label` (srpski) i
   min 64×64 px. Roditeljski ekrani: tekst, standardne forme, takođe ≥ 48 px dugmad.
+- **Pristupačnost** (T-039): `e2e/a11y.spec.ts` automatski proverava dečje ekrane (početni — zaključane i
+  otključane mape; staza — slušanje i cilj sa trubom; garaža — sve nagrade): svako `button`/`[role=button]` ≥ 64 × 64
+  px (posle konačnih animacija) i sa nepraznim `aria-label`, `innerText` i SVG `<text>` bez slova (`\p{L}`; dozvoljeni
+  emoji i cifre, npr. broj auta), `user-select: none` i sprečen `contextmenu`. Jedini tekst na stazi je `MicBanner`
+  (za roditelja, samo kad mikrofon ne radi) i on nije deo te provere. Roditeljske rute (sve iz tabele iznad + dijalog
+  potvrde): svako `input`/`select`/`textarea` ima `<label>`, `aria-label` ili `aria-labelledby`, svako dugme/link ima
+  pristupačno ime, a vidljiv tekst (osim onemogućenih kontrola) kontrast ≥ 4,5 : 1 prema stvarnoj pozadini.
+  `tests/infra/uiStrings.test.ts` (TypeScript AST) proverava `<html lang="sr-Latn-RS">` i da nijedan `.tsx` u `src/`
+  (osim `*.test.tsx`) ni `.ts` u `ui/`/`app/` (osim `strings.ts`) ne piše tekst interfejsa direktno: JSX tekst sa
+  slovima, literal u vidljivom atributu (`aria-label`, `title`, `alt`, `placeholder`, `label`…) ili kao JSX dete,
+  literal sa č/ć/š/ž/đ/ćirilicom ili rečenica; izuzeci idu u `ALLOWLIST` u tom testu (uz razlog).
 
 ### 10.1 `data-testid` konvencija (e2e se oslanja na ovo)
 
@@ -1124,6 +1135,9 @@ Ovo je jedini "test hook" u produkcionom kodu.
   i "prazan" `speechSynthesis.speak` warm-up pre navigacije.
 - `100dvh` + `env(safe-area-inset-*)`; `touch-action: manipulation`; `user-select: none` u dečjem delu;
   onemogućiti kontekst meni na dugom držanju zupčanika (`contextmenu` preventDefault, `-webkit-touch-callout: none`).
+  Ceo dečji deo (T-039): koreni `home-screen`, `race-screen` i `garage-screen` imaju `user-select: none`,
+  `-webkit-touch-callout: none` i `onContextMenu={preventContextMenu}` (`ui/components/preventContextMenu.ts`), pa
+  dugo držanje bilo gde (auto, mapa, oblačić, pločica) ne otvara meni browsera.
 
 ### 11.7 PWA (T-037, ADR-0007)
 - `vite-plugin-pwa` u `vite.config.ts`: `strategies: 'generateSW'`, `registerType: 'autoUpdate'`,
@@ -1232,6 +1246,7 @@ Ovo je jedini "test hook" u produkcionom kodu.
 | Unit (controller) | Vitest + fakes iz `platform/fakes` | raceController sa FakeClock/FakeRecognizer/FakeSynth/MemoryRepository: cela vožnja, otkazivanje govora, statistika upisana | `src/game/*.test.ts` |
 | Storage | Vitest + `fake-indexeddb` | `repository.contract.ts` nad Memory i Idb; `replaceAll` atomično | `src/storage/*.test.ts` |
 | Komponente | Vitest + happy-dom + @testing-library/preact | PinPad, HoldButton (fake timers), forme roditeljskog dela | `src/ui/**/*.test.tsx` |
+| Infrastruktura | Vitest, node env | lint granice, verify.sh, CI/deploy, privatnost, treperenje, ikonice, tekstovi samo u `strings.ts` (AST) | `tests/infra/*.test.ts` |
 | E2E | Playwright, Chromium, `devices['Pixel 7']`, `vite preview` build-a | scenariji iz PRD §8 + offline + privatnost | `e2e/*.spec.ts` |
 
 Pokrivenost: Vitest coverage (v8) prag **90 % linija za `src/core/**`** (CI pada ispod praga).
