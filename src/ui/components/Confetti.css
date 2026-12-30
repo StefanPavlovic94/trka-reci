@@ -1,4 +1,4 @@
-/* Confetti burst (architecture §10): ~1 s, transform/opacity animation only, ignores touches. */
+/* Confetti burst (architecture §10): ~1 s (≤ 1.5 s), transform/opacity animation only, ignores touches. */
 
 .confetti {
   position: absolute;
@@ -31,21 +31,9 @@
   }
 }
 
-/* Reduced motion: the pieces only appear and fade where they are, without falling or spinning. */
+/* Reduced motion: no confetti at all (T-038); the joy sound still plays. */
 @media (prefers-reduced-motion: reduce) {
-  .confetti__piece {
-    top: auto;
-    bottom: 40%;
-    animation: confetti-fade 0.8s ease-out forwards;
-  }
-
-  @keyframes confetti-fade {
-    0%,
-    60% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-    }
+  .confetti {
+    display: none;
   }
 }

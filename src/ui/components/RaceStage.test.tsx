@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/preact';
 import { TIMING } from '../../core/race/raceMachine';
 import { camera, worldTransform } from './camera';
-import { RaceStage, type RaceStageProps } from './RaceStage';
+import { DRIVE_EASING, RaceStage, driveTransition, type RaceStageProps } from './RaceStage';
 import stageCss from './RaceStage.css?raw';
 import { BUBBLE_SIZE, CAR_WIDTH, WORLD_HEIGHT, WORLD_WIDTH, trackLayout } from './trackLayout';
 
@@ -185,6 +185,26 @@ describe('RaceStage', () => {
   it('uses TIMING.driveMs by default', () => {
     render(<RaceStage {...base} />);
     expect(screen.getByTestId('race-car').style.transition).toContain(`${TIMING.driveMs}ms`);
+  });
+
+  it('drives with a gentle ease-in-out transform transition shared by car, bubble and camera (T-038)', async () => {
+    expect(DRIVE_EASING).toBe('ease-in-out');
+    expect(driveTransition(1500)).toBe('transform 1500ms ease-in-out');
+    expect(driveTransition(-5)).toBe('transform 0ms ease-in-out');
+
+    const { rerender } = render(<RaceStage {...base} bubble={<span>🐶</span>} />);
+    const world = screen.getByTestId('race-world');
+    await waitFor(() => expect(world.style.transition).not.toBe('none'));
+    rerender(<RaceStage {...base} position={3} bubble={<span>🐶</span>} />);
+    const transitions = ['race-world', 'race-car', 'race-bubble'].map((id) => {
+      const el = screen.getByTestId(id);
+      // Moved only by transform: no top/left offsets in the inline style.
+      expect(el.style.left, id).toBe('');
+      expect(el.style.top, id).toBe('');
+      expect(el.style.transform, id).not.toBe('');
+      return el.style.transition;
+    });
+    expect(new Set(transitions)).toEqual(new Set([driveTransition(TIMING.driveMs)]));
   });
 
   it('a window resize only recomputes the camera (no transition, car untouched)', async () => {

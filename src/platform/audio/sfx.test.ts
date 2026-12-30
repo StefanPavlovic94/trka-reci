@@ -10,7 +10,8 @@ import {
   type FakeDestination,
 } from '../fakes';
 import { createAudioContextProvider } from './audioContext';
-import { MASTER_GAIN, SOUNDS, START_DELAY_S, createSfx, soundDuration } from './sfx';
+import { TIMING } from '../../core/race/raceMachine';
+import { ENGINE_DUR_S, MASTER_GAIN, SOUNDS, START_DELAY_S, createSfx, soundDuration } from './sfx';
 
 const BASIC: SfxName[] = ['engine', 'engineSoft', 'tink', 'joy', 'fanfare', 'horn-basic'];
 const HORNS: SfxName[] = ['horn-basic', 'horn-high', 'horn-low', 'horn-melody'];
@@ -130,6 +131,19 @@ describe('Sfx.play graph', () => {
     expect(envelopePeak(soft.ctx!)).toBeLessThan(envelopePeak(loud.ctx!));
     expect(envelopePeak(soft.ctx!)).toBeCloseTo(envelopePeak(loud.ctx!) / 2);
   });
+
+  it.each(['engine', 'engineSoft'] as const)(
+    '%s rises for exactly as long as the drive to the next flag (TIMING.driveMs)',
+    (name) => {
+      expect(ENGINE_DUR_S).toBe(TIMING.driveMs / 1000);
+      expect(soundDuration(name)).toBeCloseTo(TIMING.driveMs / 1000);
+      const { ctx, sfx } = setup();
+      void sfx.play(name);
+      const [osc] = voices(ctx!);
+      const [first, ...rest] = osc.frequency.events;
+      expect(rest.at(-1)!.time - first.time).toBeCloseTo(TIMING.driveMs / 1000);
+    },
+  );
 
   it('tink is a short 1800 Hz sine', () => {
     const { ctx, sfx } = setup();
@@ -283,7 +297,7 @@ describe('Sfx.play timing and failures', () => {
   it('resolves when the sound is over (through the Clock)', async () => {
     const { clock, sfx } = setup();
     const ms = Math.ceil((START_DELAY_S + soundDuration('engine')) * 1000);
-    expect(ms).toBe(1220);
+    expect(ms).toBe(1520); // 20 ms start delay + the engine lasts the whole drive (1,5 s)
     const p = sfx.play('engine');
     clock.advance(ms - 1);
     expect(await isSettled(p)).toBe(false);

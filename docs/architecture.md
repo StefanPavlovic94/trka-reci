@@ -30,7 +30,7 @@ Ciljevi:
 | Offline | Radi posle prvog učitavanja | `vite-plugin-pwa` (Workbox) precache celog build-a |
 | Platforma | Chrome Android, Safari iOS | Web Speech sa `webkit` prefiksom, MediaRecorder sa izborom MIME tipa, audio "unlock" na prvi dodir, CSS `dvh` + safe-area |
 | Jezik | Ceo UI srpski latinica, `sr-RS` | Svi stringovi u `src/ui/strings.ts`; `lang="sr-Latn-RS"` na `<html>` |
-| Dete | Bez teksta u dečjem delu, dodirni elementi ≥ 64 px, bez treperenja jačeg od blagog pulsa, bez reklama | Dečji ekrani samo SVG/emoji; CSS var `--touch-min: 64px`; animacije puls ≤ 1 Hz, `prefers-reduced-motion` |
+| Dete | Bez teksta u dečjem delu, dodirni elementi ≥ 64 px, bez treperenja jačeg od blagog pulsa, bez reklama | Dečji ekrani samo SVG/emoji; CSS var `--touch-min: 64px`; animacije puls ≤ 1 Hz (`tests/infra/flicker.test.ts`: svaka ponavljajuća animacija svetline/boje u `src/` traje ≥ 1 s, samo `animation` skraćenica), `prefers-reduced-motion` (bez njihanja, guma, pulsa, konfeta i tranzicija vožnje) |
 | Bez kazne | Nema crvenog X, tužnih zvukova, oduzimanja | Ne postoji "fail" vizuelni ni zvučni asset; reducer nema "greška" ishod, samo `fallback` |
 | Performanse | Glatko na prosečnom Android telefonu | Preact (mali bundle, cilj < 150 KB gzip JS), CSS transform animacije, bez teških biblioteka; slike se smanjuju na ≤ 512 px pri uvozu |
 | Testabilnost | Logika odvojena; e2e sa lažnim govorom | `src/core/**` bez DOM-a; portovi u `src/platform/ports.ts`; lažni Web Speech API kroz Playwright `addInitScript` |
@@ -130,7 +130,7 @@ Nema router biblioteke (mali hash router, ADR-0002).
 │           └── parent/ ParentHome, LevelsScreen, LevelWordsScreen, WordEditor,
 │                       SettingsScreen, ProgressScreen, BackupScreen, AboutScreen
 ├── tests/infra/                # testovi infrastrukture: lint granice slojeva, verify.sh, ci.yml, deploy.yml,
-│                               # playwright.config, privatnost (bez analitike/spoljnih skripti/fontova)
+│                               # playwright.config, privatnost (bez analitike/spoljnih skripti/fontova), treperenje CSS animacija
 ├── e2e/
 │   ├── support/fakes.ts        # init script: lažni SpeechRecognition, speechSynthesis, config
 │   ├── support/helpers.ts      # enterParent(), startLevel(), sayWord(), ...
@@ -436,7 +436,7 @@ Adapteri — ključna pravila:
   `preservesPitch=true`; revoke URL posle kraja.
 - **sfx**: jedan deljeni `AudioContext` (`audio/audioContext.ts`), master gain 0.3; `unlock()` se
   zove na prvi `pointerdown` u aplikaciji (`resume()`), zbog iOS-a. Zvuci su sintetizovani
-  oscilatorima (motor = sawtooth 60→180 Hz kroz lowpass, 1,2 s; `engineSoft` = sine, upola tiše;
+  oscilatorima (motor = sawtooth 60→180 Hz kroz lowpass, traje koliko i vožnja `TIMING.driveMs` = 1,5 s; `engineSoft` = sine, upola tiše;
   `tink` = sine 1800 Hz kratko; `joy` = 3 rastuća tona; `fanfare` = kratka 4-tonska melodija;
   trube = različite kombinacije tonova). Bez tužnih/silaznih "neuspeh" zvukova.
 - **recorder**: MIME tip prvi podržan od `audio/webm;codecs=opus`, `audio/mp4`, `audio/webm`;
@@ -476,7 +476,7 @@ Detalji adaptera (T-015):
 - **sfx**: `createSfx({ audio, clock })`; zvuci su tabela nota `SOUNDS` (talas, frekvencija ili rampa `freq→to`,
   početak, trajanje, vrh 0–1, opcioni lowpass i tremolo). Graf po noti: oscilator → [lowpass] → [tremolo] → envelope →
   master gain (`MASTER_GAIN = 0.3`, jedan po kontekstu) → `destination`; čvorovi se odspajaju na `ended`. Osnovni set:
-  `engine` sawtooth 60→180 Hz, lowpass 900 Hz, tremolo 28 Hz, 1,2 s; `engineSoft` sine 110→330 Hz, upola tiši;
+  `engine` sawtooth 60→180 Hz, lowpass 900 Hz, tremolo 28 Hz, `ENGINE_DUR_S` = `TIMING.driveMs` (1,5 s — ton raste celom vožnjom, T-038); `engineSoft` sine 110→330 Hz, upola tiši;
   `tink` sine 1800 Hz 0,18 s; `joy` C5-E5-G5; `fanfare` G4-C5-E5-G5; `horn-basic` dvaput "bip" terce G4+H4.
   Trube iz garaže (T-030): `horn-high` triput kratak visok "bip" terce C6+E6 (triangle); `horn-low` dvaput dug nizak
   "tuuut" kvinte G3+D4 (square kroz lowpass 900 Hz); `horn-melody` rastuća melodija C5-D5-E5-G5-C6 (triangle).
@@ -977,6 +977,10 @@ Hash router (`#/...`, ADR-0002). Rute:
   `race-car` je HTML sloj u svetu pozicioniran `transform`-om; promena `position` pokreće istu CSS tranziciju na
   autu i na svetu (trajanje `TIMING.driveMs`, za cilj `finishMs`, skalirano `timeScale`-om), pa auto vizuelno stoji,
   a staza klizi. Veličinu prozora `RaceStage` prati `ResizeObserver`-om; promena orijentacije samo preračuna kameru.
+  Tranziciju daje `driveTransition(ms)` = `transform <ms>ms DRIVE_EASING` (`DRIVE_EASING = 'ease-in-out'`, blago
+  ubrzanje i usporenje) — ista vrednost za `race-car`, `race-bubble` i `race-world`, pa auto ne poskakuje na ekranu
+  (T-038; e2e `race-motion.spec.ts` meri položaj auta na ekranu kroz celu vožnju). Pomeraj ide samo kroz `transform`
+  (nikad `top`/`left`). Uz `prefers-reduced-motion` tranzicije su isključene (auto i kamera skoče na novu poziciju).
 - **Bubble** je u svetu, iznad auta (prati ga kamerom), širok ≥ 0,7 × širina auta, slika reči (emoji/slika)
   zauzima većinu oblačića; ceo oblačić je u prozoru.
   `Flag` ima stanje spuštena/podignuta (`data-raised`; zastavica klizi uz jarbol CSS tranzicijom).
@@ -998,6 +1002,8 @@ Hash router (`#/...`, ADR-0002). Rute:
     oslobađa object URL pri promeni zastavice/izlasku); `data-image-kind` oblačića je vrsta slike reči (`image.kind`).
   - `Confetti` (`ui/components/Confetti.tsx`): prop `burst` (signal-brojač `controller.confetti`); svaka promena
     prikazuje 24 SVG komadića ~1 s (`CONFETTI_MS`, CSS pad + providnost, `pointer-events: none`, `data-testid="confetti"`).
+    Najkasniji komadić završava pad (`CONFETTI_FALL_MS` 800 ms + kašnjenje ≤ 200 ms) pre uklanjanja; gornja granica je
+    `CONFETTI_MAX_MS` = 1500 ms. Uz `prefers-reduced-motion` sloj konfeta je `display: none` (zvuk `joy` i dalje svira).
   - Koren `race-screen` nosi `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` iz `raceState`.
   - Dodir na mapu staze (HomeScreen) poziva `sfx.unlock()` i `synth.speak('')` (prazan warm-up, §11.6), pa navigira.
 - **Cilj** (T-019): posle 5. zastavice `carPosition` = 6 i `RaceStage` vozi auto i kameru kroz karirani cilj prelazom

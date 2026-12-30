@@ -1,6 +1,7 @@
 // Generated sound effects (architecture §6): every sound is synthesized with Web Audio oscillators
 // from the note table below (no audio files). All sounds go through one master gain of 0.3 on the
 // shared AudioContext. Only cheerful sounds: no melody or pitch ramp ever goes down.
+import { TIMING } from '../../core/race/raceMachine';
 import type { Clock, Sfx, SfxName } from '../ports';
 import type { AudioContextProvider } from './audioContext';
 
@@ -10,6 +11,8 @@ export const MASTER_GAIN = 0.3;
 export const START_DELAY_S = 0.02;
 /** Gain the envelope starts from and fades to (exponential ramps cannot reach 0). */
 const SILENT = 0.0001;
+/** The engine rises for exactly as long as the car drives to the next flag (T-038). */
+export const ENGINE_DUR_S = TIMING.driveMs / 1000;
 
 /** One oscillator of a sound. Times in seconds from the start of the sound. */
 export interface Note {
@@ -42,14 +45,14 @@ const E6 = 1318.51;
 
 /** Sound table: every `SfxName` (the garage horns horn-high, horn-low and horn-melody since T-030). */
 export const SOUNDS: { readonly [K in SfxName]?: readonly Note[] } = {
-  // Motor "brrrm": rising sawtooth through a lowpass, with a rattle.
+  // Motor "brrrm": rising sawtooth through a lowpass, with a rattle; lasts the whole drive.
   engine: [
     {
       wave: 'sawtooth',
       freq: 60,
       to: 180,
       start: 0,
-      dur: 1.2,
+      dur: ENGINE_DUR_S,
       peak: 0.8,
       lowpass: 900,
       tremolo: { rate: 28, depth: 0.3 },
@@ -63,7 +66,7 @@ export const SOUNDS: { readonly [K in SfxName]?: readonly Note[] } = {
       freq: 110,
       to: 330,
       start: 0,
-      dur: 1.2,
+      dur: ENGINE_DUR_S,
       peak: 0.4,
       tremolo: { rate: 20, depth: 0.15 },
     },

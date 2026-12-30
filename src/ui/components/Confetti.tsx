@@ -5,6 +5,10 @@ import './Confetti.css';
 
 /** How long a burst stays on screen (ms). */
 export const CONFETTI_MS = 1000;
+/** Upper bound for a burst (T-038): the element and every piece's animation are gone by then. */
+export const CONFETTI_MAX_MS = 1500;
+/** Fall animation of one piece (ms); must match `confetti-fall` in Confetti.css. */
+export const CONFETTI_FALL_MS = 800;
 
 const COLORS = ['#FFD600', '#2979FF', '#00C853', '#FF6D00', '#D500F9', '#FFFFFF'] as const;
 export const CONFETTI_PIECES = 24;

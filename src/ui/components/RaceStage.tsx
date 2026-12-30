@@ -41,6 +41,17 @@ export interface RaceStageProps {
   driveMs?: number;
 }
 
+/**
+ * Timing function of every drive (PRD §3.2: gentle acceleration and braking). The car, the bubble and
+ * the world (camera) share it with the same duration, so Kiki does not jump on screen (T-038).
+ */
+export const DRIVE_EASING = 'ease-in-out';
+
+/** The CSS transition of one drive: only `transform` moves (never top/left). */
+export function driveTransition(driveMs: number): string {
+  return `transform ${Math.max(0, driveMs)}ms ${DRIVE_EASING}`;
+}
+
 /** Window size before the first measurement: the browser window (the stage covers the screen). */
 function initialSize(): ViewSize {
   return typeof window === 'undefined'
@@ -105,7 +116,7 @@ export function RaceStage({
   const view = camera(size, position);
   const carX = positionX(position);
 
-  const drive = `transform ${Math.max(0, driveMs)}ms ease-in-out`;
+  const drive = driveTransition(driveMs);
   const moving = { transition: drive };
 
   return (
