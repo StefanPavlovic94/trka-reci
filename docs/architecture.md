@@ -802,8 +802,8 @@ Hash router (`#/...`, ADR-0002). Rute:
   pa ni "napred" u istoriji ne vraća u roditeljski deo bez držanja i PIN-a (ADR-0015).
 - **ParentHome** (`ui/screens/parent/ParentHome.tsx`, `data-testid="parent-home"`): naslov "Roditeljski deo",
   `nav` "Meni roditelja" sa linkovima (`<a href>`) Nivoi i reči (`#/roditelj/nivoi`), Podešavanja, Napredak,
-  Backup i uvoz (`#/roditelj/backup`), O igri, i dugme "Nazad na igru" (briše sesiju, `#/`). Dok ekrani
-  roditeljskog dela ne postoje, njihove rute prikazuju privremeni placeholder čija strelica nazad vodi na
+  Backup i uvoz (`#/roditelj/backup`), O igri, i dugme "Nazad na igru" (briše sesiju, `#/`). Svaka ruta ima svoj
+  ekran (privremeni placeholder ekran je uklonjen u T-034); strelica nazad svih roditeljskih ekrana vodi na
   `#/roditelj` (`PARENT_HOME_HASH`).
 - **LevelsScreen** (`ui/screens/parent/LevelsScreen.tsx`, `data-testid="parent-levels"`, T-023): strelica nazad
   → `#/roditelj`; kartica po nivou (`parent-level-<levelId>`): naziv kao link na `#/roditelj/nivoi/:levelId`,
@@ -889,6 +889,16 @@ Hash router (`#/...`, ADR-0002). Rute:
   Snimanje vašeg glasa (uz preporuku da roditelj snimi glas kad sinteza ne zvuči dobro), Roditeljski deo i PIN (kapija i
   zaboravljen PIN po ADR-0006) i Privatnost (sve na uređaju; prepoznavanje koristi servis browsera). Tekst koristi
   trenutno ime auta iz `settings`. Guard je isti kao za sve `#/roditelj*` rute.
+- **BackupScreen** (`ui/screens/parent/BackupScreen.tsx`, `data-testid="parent-backup"`, T-034): strelica nazad →
+  `#/roditelj`. Sekcija "Backup" (`<section>` sa `<h2>`; T-036 dodaje sekciju za `.gtb`): dugme "Izvezi" i "Uvezi"
+  (`<label>` sa skrivenim `<input type="file" accept=".json,.trka.json">`). Izvoz: `repo.exportAll` →
+  `snapshotToBackup` (Blob → data URL) → `buildBackup(…, settings, clock.now())` → `downloadText` (object URL +
+  `<a download>`, ime `backupFileName(now)`) → `role="status"` "Backup je sačuvan kao „…“.". Uvoz: `file.text()` →
+  `parseBackup` (greška → `role="alert"` sa `result.error`) → `backupToSnapshot` (data URL → nov `MediaRecord`;
+  neispravan data URL → poruka) → tek tada dijalog `confirm-import` ("Ovo će zameniti sve postojeće podatke.",
+  "Otkaži" / "Zameni") → `applyBackup` → `loadState` (signali `settings`, `progress`, `garage`, `wordCounts`).
+  "Otkaži"/Escape ne menja ništa. Dok traje izvoz/uvoz dugmad su onemogućena (`backup-busy`). Pomoćne funkcije su u
+  `ui/screens/parent/backupTransfer.ts` (vidi §12.1).
 - **WordImage** (`ui/components/WordImage.tsx`, T-025): `{ image: WordImage, blob?, emojiClass?, photoClass?, testId? }`.
   Emoji → `<span aria-hidden>`; `media` → čita `MediaRecord` iz `AppServices.repo` i prikazuje `<img alt="">` preko
   object URL-a; `blob` (nesačuvana slika editora) ima prednost nad sačuvanom. URL se oslobađa (`revokeObjectURL`) pri
@@ -1061,7 +1071,7 @@ gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `pare
 `word-row-<wordId>` + `has-recording`, `confirm-delete`, `word-editor` + `data-mode`, `pass-phrase-chip`,
 `word-picture` + `data-image-kind`, `word-picture-image`, `word-image` (slika u redu liste), `recording-state` +
 `data-recording`, `recording-now`, `recording-playing`, `parent-settings`, `parent-progress` + `data-period`,
-`stats-level-<levelId>`, `stats-row-<wordId>` (ćelije `data-col`), `confirm-clear-stats`).
+`stats-level-<levelId>`, `stats-row-<wordId>` (ćelije `data-col`), `confirm-clear-stats`, `parent-backup`, `confirm-import`, `backup-busy`).
 
 ---
 
@@ -1136,6 +1146,14 @@ Ovo je jedini "test hook" u produkcionom kodu.
   negativan broj.". Pokrivenost `src/core/backup` ≥ 90 % (prag u `vite.config.ts`).
 - Uvoz **zamenjuje sve** (posle potvrde "Ovo će zameniti sve postojeće podatke"): `repo.replaceAll` (jedna transakcija)
   + `settingsStore.save`. Ime fajla izvoza: `trka-reci-YYYY-MM-DD.trka.json`.
+- UI most (`ui/screens/parent/backupTransfer.ts`, T-034): `backupFileName(now)` (lokalni dan uređaja);
+  `snapshotToBackup(RepositorySnapshot)` → `BackupSnapshot` (slika/snimak → data URL; reč čija slika nedostaje dobija
+  `MISSING_IMAGE_EMOJI` 🖼️, snimak koji nedostaje → `null`; media na koje se nijedna reč ne poziva se ne izvozi);
+  `backupToSnapshot(file, { now, newId? })` → `RepositorySnapshot` (svaki data URL → nov `MediaRecord` sa id-jem
+  `crypto.randomUUID()`, `mimeType` iz data URL-a, `createdAt = now`; baca na neispravan data URL — poziva se pre bilo
+  kakvog upisa); `applyBackup({ repo, settingsStore }, snapshot, settings)`: prvo `settingsStore.save` (sinhrono; greška
+  → ništa nije promenjeno), pa `repo.replaceAll`; ako `replaceAll` ne uspe, vraćaju se prethodna podešavanja i greška se
+  prosleđuje — neuspeo uvoz ne menja ni reči ni podešavanja. Uvoz menja i PIN (deo `Settings`).
 
 ### 12.2 `.gtb` (`core/gtb/gtbFormat.ts`)
 - `parseGtb(text)` validira: `app === "govorni-trener"`, `format === "gtb-json"`, `version === 1`, `speechCards` je niz,
