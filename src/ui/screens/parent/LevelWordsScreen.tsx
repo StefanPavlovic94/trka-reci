@@ -2,7 +2,7 @@
 // picture, text and a recording mark per word; up/down buttons reorder (repo.reorderWords), delete
 // asks for confirmation first (repo.deleteWord); "Dodaj reč" opens the editor for a new word and a
 // tap on a row opens the editor of that word.
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useState } from 'preact/hooks';
 import { useServices } from '../../../app/services';
 import { refreshWordCounts } from '../../../app/state';
 import { getLevel } from '../../../core/content/defaultContent';
@@ -10,6 +10,7 @@ import type { LevelId, Word } from '../../../core/model';
 import { BackButton } from '../../components/BackButton';
 import { MISSING_IMAGE_EMOJI } from '../../components/Bubble';
 import { strings } from '../../strings';
+import { ConfirmDelete } from './ConfirmDelete';
 import './parent.css';
 import './LevelWordsScreen.css';
 
@@ -36,55 +37,6 @@ function WordPicture({ word }: { word: Word }) {
     <span class="parent-words__image" aria-hidden="true">
       {emoji}
     </span>
-  );
-}
-
-function ConfirmDelete({
-  word,
-  onConfirm,
-  onCancel,
-}: {
-  word: Word;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // The safe choice gets the focus.
-    cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
-  return (
-    <div class="parent-words__dialog-backdrop">
-      <div
-        class="parent-words__dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-delete-title"
-        aria-describedby="confirm-delete-text"
-        data-testid="confirm-delete"
-      >
-        <h2 id="confirm-delete-title">{strings.parentWords.confirmTitle}</h2>
-        <p id="confirm-delete-text">{strings.parentWords.confirmText(word.text)}</p>
-        <div class="parent-words__dialog-actions">
-          <button ref={cancelRef} type="button" class="parent-screen__button" onClick={onCancel}>
-            {strings.parentWords.cancel}
-          </button>
-          <button
-            type="button"
-            class="parent-screen__button parent-screen__button--danger"
-            onClick={onConfirm}
-          >
-            {strings.parentWords.confirmDelete}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }
 
