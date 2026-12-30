@@ -1,3 +1,4 @@
+import { StickerShape, isStickerId } from './stickers';
 import './Car.css';
 
 export type CarState = 'idle' | 'talking' | 'listening' | 'driving';
@@ -9,7 +10,10 @@ export interface CarProps {
   number?: number;
   /** Stripe color (e.g. a reward value like `#FFD600`); no stripe when absent. */
   stripeColor?: string | null;
-  /** Sticker id (reward value, e.g. `star`). Only the slot is reserved for now; drawing comes in T-030. */
+  /**
+   * Sticker id (reward value: `star`, `lightning`, `flame`, `heart` or `number` — the car number in a
+   * circle). Drawn on the rear side panel; nothing (no empty frame) when absent or unknown.
+   */
   sticker?: string | null;
   /** Car name, used as the accessible label. */
   name: string;
@@ -34,6 +38,11 @@ const EYES = [
   { side: 'front', cx: 151 },
 ] as const;
 
+/** Center of the sticker on the rear side panel, behind the door (viewBox units). */
+const STICKER_AT = { x: 66, y: 76 } as const;
+/** The 40 × 40 sticker drawing scaled to ≈ 26 units, between the cabin and the rear wheel arch. */
+const STICKER_SCALE = 0.65;
+
 /** Original red racing car "Kiki", side view facing right, drawn entirely in SVG. */
 export function Car({ state, number = 7, stripeColor, sticker, name, steadyLights }: CarProps) {
   const bodyClass = state === 'talking' ? 'car__body car__body--sway' : 'car__body';
@@ -44,12 +53,14 @@ export function Car({ state, number = 7, stripeColor, sticker, name, steadyLight
         ? 'car__headlight car__headlight--steady'
         : 'car__headlight car__headlight--pulse';
   const wheelClass = state === 'driving' ? 'car__wheel car__wheel--spin' : 'car__wheel';
+  const drawnSticker = isStickerId(sticker) ? sticker : undefined;
 
   return (
     <svg
       class="car"
       data-testid="car"
       data-state={state}
+      data-sticker={drawnSticker}
       role="img"
       aria-label={name}
       viewBox="0 0 240 150"
@@ -115,13 +126,16 @@ export function Car({ state, number = 7, stripeColor, sticker, name, steadyLight
           {number}
         </text>
 
-        {/* Reserved spot for a sticker (drawn in T-030). */}
-        <g
-          class="car__sticker-slot"
-          data-testid="car-sticker-slot"
-          data-sticker={sticker ?? undefined}
-          transform="translate(66 78)"
-        />
+        {/* Sticker (garage reward) on the rear side panel, above the stripe. */}
+        {drawnSticker ? (
+          <g
+            data-testid="car-sticker"
+            data-sticker={drawnSticker}
+            transform={`translate(${STICKER_AT.x} ${STICKER_AT.y}) scale(${STICKER_SCALE})`}
+          >
+            <StickerShape sticker={drawnSticker} number={number} />
+          </g>
+        ) : null}
 
         {/* Windshield with two friendly eyes. */}
         <path

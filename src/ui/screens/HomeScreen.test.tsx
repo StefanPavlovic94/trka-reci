@@ -51,7 +51,7 @@ describe('HomeScreen', () => {
     const car = screen.getByTestId('home-car');
     expect(car.querySelector('[data-testid="car-stripe"]')?.getAttribute('fill')).toBe('#FFD600');
     expect(
-      car.querySelector('[data-testid="car-sticker-slot"]')?.getAttribute('data-sticker'),
+      car.querySelector('[data-testid="car-sticker"]')?.getAttribute('data-sticker'),
     ).toBe('star');
   });
 

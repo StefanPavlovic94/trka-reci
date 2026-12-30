@@ -117,13 +117,72 @@ describe('Car', () => {
     expect(screen.queryByTestId('car-stripe')).toBeNull();
   });
 
-  it('reserves an (empty) sticker slot and exposes the sticker id', () => {
-    renderCar({ sticker: 'star' });
-    const slot = screen.getByTestId('car-sticker-slot');
-    expect(slot.getAttribute('data-sticker')).toBe('star');
-    cleanup();
-    renderCar();
-    expect(screen.getByTestId('car-sticker-slot').hasAttribute('data-sticker')).toBe(false);
+  const stickers = ['star', 'lightning', 'flame', 'heart', 'number'] as const;
+
+  it.each(stickers)('draws the %s sticker as an SVG group with data-sticker', (sticker) => {
+    const car = renderCar({ sticker });
+    const drawn = screen.getByTestId('car-sticker');
+    expect(drawn.tagName.toLowerCase()).toBe('g');
+    expect(drawn.getAttribute('data-sticker')).toBe(sticker);
+    expect(car.getAttribute('data-sticker')).toBe(sticker);
+    // The matching drawing, made of SVG shapes inside the car's own <svg>.
+    expect(drawn.querySelector(`[data-sticker-shape="${sticker}"]`)).not.toBeNull();
+    expect(drawn.querySelectorAll('path, polygon, circle').length).toBeGreaterThan(0);
+    expect(car.contains(drawn)).toBe(true);
+    expect(car.querySelectorAll('svg')).toHaveLength(0);
+    // No external resources.
+    expect(car.querySelectorAll('image, use, foreignObject, img')).toHaveLength(0);
+    for (const el of Array.from(drawn.querySelectorAll('*'))) {
+      for (const attr of Array.from(el.attributes)) {
+        expect(attr.name).not.toMatch(/(^|:)href$/i);
+        expect(attr.value).not.toMatch(/url\(/i);
+      }
+    }
+  });
+
+  it('draws different shapes for different stickers', () => {
+    const shapes = stickers.map((sticker) => {
+      cleanup();
+      renderCar({ sticker });
+      return screen.getByTestId('car-sticker').innerHTML;
+    });
+    expect(new Set(shapes).size).toBe(stickers.length);
+  });
+
+  it('the number sticker shows the car number in a circle', () => {
+    renderCar({ sticker: 'number', number: 42 });
+    const drawn = screen.getByTestId('car-sticker');
+    expect(drawn.querySelector('circle')).not.toBeNull();
+    expect(drawn.querySelector('text')?.textContent).toBe('42');
+  });
+
+  it('draws the sticker on the body, after (above) the stripe', () => {
+    const car = renderCar({ sticker: 'star', stripeColor: '#FFFFFF' });
+    const body = screen.getByTestId('car-body');
+    const drawn = screen.getByTestId('car-sticker');
+    expect(body.contains(drawn)).toBe(true);
+    const all = Array.from(car.querySelectorAll('*'));
+    expect(all.indexOf(drawn)).toBeGreaterThan(all.indexOf(screen.getByTestId('car-stripe')));
+  });
+
+  it.each([undefined, null, '', 'bogus'])(
+    'draws no sticker and no empty frame for sticker=%s',
+    (sticker) => {
+      const car = renderCar({ sticker, stripeColor: '#FFD600' });
+      expect(screen.queryByTestId('car-sticker')).toBeNull();
+      expect(screen.queryByTestId('car-sticker-slot')).toBeNull();
+      expect(car.querySelector('[data-sticker]')).toBeNull();
+      expect(car.querySelector('[data-sticker-shape]')).toBeNull();
+      // The stripe is still drawn in its color.
+      expect(screen.getByTestId('car-stripe').getAttribute('fill')).toBe('#FFD600');
+    },
+  );
+
+  it('without a stripe and a sticker, draws neither', () => {
+    const car = renderCar();
+    expect(screen.queryByTestId('car-stripe')).toBeNull();
+    expect(screen.queryByTestId('car-sticker')).toBeNull();
+    expect(car.hasAttribute('data-sticker')).toBe(false);
   });
 
   it('is an image with the car name as its accessible label', () => {

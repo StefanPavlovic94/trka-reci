@@ -100,7 +100,7 @@ test('the second race grants the star sticker; the third a horn that plays when 
     page.getByTestId('reward-new').getByRole('img', { name: 'Nova nalepnica' }),
   ).toBeVisible();
   await page.getByTestId('go-home').click();
-  await expect(page.getByTestId('home-car').getByTestId('car-sticker-slot')).toHaveAttribute(
+  await expect(page.getByTestId('home-car').getByTestId('car-sticker')).toHaveAttribute(
     'data-sticker',
     'star',
   );
