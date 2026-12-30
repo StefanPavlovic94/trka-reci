@@ -5,7 +5,6 @@ import {
   MAX_ALTERNATIVES,
   RECOGNITION_LANG,
   RESTART_INTERVAL_MS,
-  IGNORE_GRACE_MS,
   browserRecognizerDeps,
   createWebSpeechRecognizer,
   mapRecognitionError,
@@ -522,57 +521,5 @@ describe('microphone preflight (Android: one prompt instead of one per restarted
   it('no mediaDevices → no preflight', () => {
     expect(microphoneRequester({ navigator: {} })).toBeUndefined();
     expect(microphoneRequester(undefined)).toBeUndefined();
-  });
-});
-
-describe('ignoreCurrent (the car voice)', () => {
-  it('drops the utterance in progress and keeps later ones', () => {
-    const recognizer = make();
-    recognizer.start();
-    const rec = only();
-    rec.result([[['auto'], false]].map(([a, f]) => [a, f] as [string[], boolean]));
-    recognizer.ignoreCurrent();
-    rec.result([[['auto'], true]]); // same index 0, now final: still the car
-    clock.advance(IGNORE_GRACE_MS);
-    rec.result([
-      [['auto'], true],
-      [['ato'], false],
-    ]); // index 1: the child
-    expect(results).toEqual([
-      { alternatives: ['auto'], isFinal: false },
-      { alternatives: ['ato'], isFinal: false },
-    ]);
-  });
-
-  it('a new utterance that shows up within the grace period is still dropped', () => {
-    const recognizer = make();
-    recognizer.start();
-    const rec = only();
-    recognizer.ignoreCurrent();
-    clock.advance(IGNORE_GRACE_MS - 1);
-    rec.result([[['bip'], false]]); // late report of the car's word
-    clock.advance(1000);
-    rec.result([[['bip'], true]]);
-    rec.result([
-      [['bip'], true],
-      [['bi bip'], true],
-    ]);
-    expect(results).toEqual([{ alternatives: ['bi bip'], isFinal: true }]);
-  });
-
-  it('a new browser session starts counting from zero', () => {
-    const recognizer = make();
-    recognizer.start();
-    const rec = only();
-    rec.result([
-      [['a'], true],
-      [['b'], true],
-    ]);
-    recognizer.ignoreCurrent();
-    clock.advance(IGNORE_GRACE_MS);
-    rec.end();
-    clock.advance(RESTART_INTERVAL_MS);
-    rec.result([[['mama'], true]]);
-    expect(results.at(-1)).toEqual({ alternatives: ['mama'], isFinal: true });
   });
 });

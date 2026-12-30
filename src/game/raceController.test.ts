@@ -141,12 +141,11 @@ describe('raceController: a full race', () => {
       expect(t.recognizer.started).toBe(true);
       t.recognizer.emitResult(t.currentWord().text);
       expect(t.state()).toMatchObject({ phase: 'advancing', lastOutcome: 'recognized' });
-      expect(t.recognizer.started).toBe(true); // the microphone stays on between flags
+      expect(t.recognizer.started).toBe(false);
       t.clock.advance(TIMING.driveMs);
       expect(t.state().raisedFlags).toBe(flag + 1);
     }
     expect(t.state().phase).toBe('finishing');
-    expect(t.recognizer.started).toBe(false); // off at the finish line
     t.clock.advance(TIMING.finishMs);
     expect(t.state().phase).toBe('finished');
     await t.controller.flush();
@@ -385,7 +384,7 @@ describe('raceController: speakWord', () => {
     await tick();
     t.clock.advance(TIMING.gapMs);
     t.controller.tapBubble();
-    expect(t.recognizer.started).toBe(true);
+    expect(t.recognizer.started).toBe(false);
     expect(t.state()).toMatchObject({ phase: 'speaking', attempt: 1 });
     expect((t.synth as FakeSynth).texts).toEqual([t.currentWord().text, t.currentWord().text]);
     expect(t.clock.pendingCount).toBe(0); // gap and silence timers cancelled
@@ -393,46 +392,32 @@ describe('raceController: speakWord', () => {
 });
 
 describe('raceController: listening', () => {
-  it('keeps the microphone on for the whole race; only listening results count', async () => {
+  it('starts the recognizer only 600 ms after the speech ends and stops it when leaving listening', async () => {
     const synth = new FakeSynth({ autoResolve: false });
     const t = await setup({ synth });
     await t.controller.start();
-    // On from the first word (Android needs seconds to start it).
-    expect(t.recognizer.started).toBe(true);
-    expect(t.recognizer.startCount).toBe(1);
-    t.recognizer.emitResult(t.currentWord().text); // the car's own voice: ignored
-    expect(t.state().phase).toBe('speaking');
+    t.clock.advance(5000); // still speaking: nothing starts
+    expect(t.recognizer.startCount).toBe(0);
     synth.finish();
     await tick();
-    expect(t.recognizer.ignoreCount).toBe(1); // what was heard so far is the car
     expect(t.state().phase).toBe('gap');
-    t.clock.advance(TIMING.gapMs);
-    expect(t.state().phase).toBe('listening');
-    // A result while listening that does not match (final) → failed attempt, the mic stays on.
+    t.clock.advance(TIMING.gapMs - 1);
+    expect(t.recognizer.startCount).toBe(0);
+    t.clock.advance(1);
+    expect(t.recognizer.startCount).toBe(1);
+    expect(t.recognizer.started).toBe(true);
+    // A result while listening that does not match (final) → failed attempt → listening ends.
     t.recognizer.emitResult('xyzzy');
     expect(t.state()).toMatchObject({ phase: 'speaking', attempt: 2 });
+    expect(t.recognizer.started).toBe(false);
+    // Silence timeout also leaves listening and stops the recognizer.
+    synth.finish();
+    await tick();
+    t.clock.advance(TIMING.gapMs);
     expect(t.recognizer.started).toBe(true);
-    expect(t.recognizer.stopCount).toBe(0);
-  });
-
-  it('a child who answers right after the word (during the gap) is heard', async () => {
-    const t = await setup();
-    await t.controller.start();
-    await tick();
-    expect(t.state().phase).toBe('gap');
-    t.recognizer.emitResult(t.currentWord().text, false);
-    expect(t.state().phase).toBe('gap');
-    t.clock.advance(TIMING.gapMs);
-    expect(t.state()).toMatchObject({ phase: 'advancing', lastOutcome: 'recognized' });
-  });
-
-  it('a non-final result heard in the gap only restarts the silence wait', async () => {
-    const t = await setup();
-    await t.controller.start();
-    await tick();
-    t.recognizer.emitResult('xyzzy', false);
-    t.clock.advance(TIMING.gapMs);
-    expect(t.state()).toMatchObject({ phase: 'listening', attempt: 1 });
+    t.clock.advance(TIMING.silenceMs);
+    expect(t.state()).toMatchObject({ phase: 'speaking', attempt: 3 });
+    expect(t.recognizer.started).toBe(false);
   });
 
   it('ignores results outside listening (the car does not hear itself)', async () => {
