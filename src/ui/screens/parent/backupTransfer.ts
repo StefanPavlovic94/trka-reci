@@ -28,7 +28,10 @@ export async function snapshotToBackup(snapshot: RepositorySnapshot): Promise<Ba
   const media = new Map(snapshot.media.map((m) => [m.id, m]));
   const dataUrlOf = async (id: string | undefined): Promise<string | null> => {
     const record = id === undefined ? undefined : media.get(id);
-    return record ? blobToDataUrl(record.blob) : null;
+    if (!record) return null;
+    // A Blob without a type (some recorders) is exported with the record's MIME type.
+    const { blob, mimeType } = record;
+    return blobToDataUrl(blob.type || !mimeType ? blob : new Blob([blob], { type: mimeType }));
   };
   const words = await Promise.all(
     snapshot.words.map(async (w): Promise<BackupWord> => {

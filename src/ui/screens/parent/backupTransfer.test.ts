@@ -113,6 +113,19 @@ describe('snapshotToBackup', () => {
     expect(out.words[1].image).toEqual({ kind: 'emoji', emoji: MISSING_IMAGE_EMOJI });
     expect(out.words[1].audioDataUrl).toBeNull();
   });
+
+  it("a Blob without a type is exported with the record's MIME type", async () => {
+    const untyped = new Blob([new Uint8Array([1, 2])]);
+    const out = await snapshotToBackup(
+      snapshot({
+        media: [
+          media('m-photo', 'image', PHOTO),
+          { ...media('m-voice', 'audio', untyped), mimeType: 'audio/mp4' },
+        ],
+      }),
+    );
+    expect(out.words[1].audioDataUrl).toBe('data:audio/mp4;base64,AQI=');
+  });
 });
 
 describe('backupToSnapshot', () => {
