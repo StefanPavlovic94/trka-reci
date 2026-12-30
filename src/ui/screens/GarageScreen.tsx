@@ -19,6 +19,7 @@ import { Car } from '../components/Car';
 import { GarageBackdrop } from '../components/GarageBackdrop';
 import { HornIcon } from '../components/icons';
 import { StickerShape } from '../components/stickers';
+import { preventContextMenu } from '../components/preventContextMenu';
 import { strings } from '../strings';
 import { NO_STICKER, NO_STRIPE, garageGroups, type GarageTile } from './garageView';
 import './GarageScreen.css';
@@ -134,7 +135,12 @@ export function GarageScreen() {
   };
 
   return (
-    <section class="garage" data-testid="garage-screen" aria-label={strings.garage.screen}>
+    <section
+      class="garage"
+      data-testid="garage-screen"
+      aria-label={strings.garage.screen}
+      onContextMenu={preventContextMenu}
+    >
       <div class="garage__stage">
         <GarageBackdrop class="garage__bg" />
         <button

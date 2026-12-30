@@ -224,4 +224,14 @@ describe('GarageScreen', () => {
     fireEvent.click(screen.getByTestId('back'));
     expect(window.location.hash).toBe('#/');
   });
+
+  it('suppresses the long-press context menu on the whole screen (architecture §11.6)', () => {
+    renderGarage(TWO_RACES);
+    const root = screen.getByTestId('garage-screen');
+    for (const el of [root, ...root.querySelectorAll('button, svg')]) {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+  });
 });
