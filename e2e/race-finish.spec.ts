@@ -137,7 +137,6 @@ for (const viewport of [
           trophyOnTop: await isOnTop(page, 'trophy'),
           homeOnTop: await isOnTop(page, 'go-home'),
           rewardOnTop: await isOnTop(page, 'reward-new'),
-          rewardOnTop: await isOnTop(page, 'reward-new'),
         };
       })
       .toEqual({
