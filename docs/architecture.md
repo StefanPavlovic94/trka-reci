@@ -474,8 +474,11 @@ Detalji adaptera (T-015):
   master gain (`MASTER_GAIN = 0.3`, jedan po kontekstu) → `destination`; čvorovi se odspajaju na `ended`. Osnovni set:
   `engine` sawtooth 60→180 Hz, lowpass 900 Hz, tremolo 28 Hz, 1,2 s; `engineSoft` sine 110→330 Hz, upola tiši;
   `tink` sine 1800 Hz 0,18 s; `joy` C5-E5-G5; `fanfare` G4-C5-E5-G5; `horn-basic` dvaput "bip" terce G4+H4.
+  Trube iz garaže (T-030): `horn-high` triput kratak visok "bip" terce C6+E6 (triangle); `horn-low` dvaput dug nizak
+  "tuuut" kvinte G3+D4 (square kroz lowpass 900 Hz); `horn-melody` rastuća melodija C5-D5-E5-G5-C6 (triangle).
+  Svaka truba ima drugačiju sekvencu tonova (test sa `FakeAudioContext`).
   Nijedna rampa ni niz tonova ne ide naniže (test). `play()` resolve-uje posle `START_DELAY_S` (20 ms) + trajanja,
-  kroz `Clock` (u e2e skalirano); bez AudioContext-a, za zvuk koji nije u tabeli (trube iz T-030) ili kad Web Audio
+  kroz `Clock` (u e2e skalirano); bez AudioContext-a, za zvuk koji nije u tabeli ili kad Web Audio
   baci izuzetak → resolve odmah, bez greške. Sfx je u `AppServices.sfx`.
 
 Detalji adaptera (T-025):
@@ -915,6 +918,11 @@ Hash router (`#/...`, ADR-0002). Rute:
   sa dva oka (treptanje CSS animacijom svakih ~4 s), osmeh na braniku, broj na boku, crne gume (rotiraju u
   `driving`), farovi (pulsiraju ≤ 1 Hz u `listening`), lagano njihanje u `talking`. Ne sme da liči na
   postojeće likove (bez usta-rešetke tipičnih crtanih automobila, bez munje kao podrazumevane, broj 7).
+  Ukrasi (T-030): `stripeColor` → zaobljena traka te boje preko boka (`car-stripe`); `sticker` (`star`, `lightning`,
+  `flame`, `heart`, `number` = broj auta u krugu) → crtež `StickerShape` iz `stickers.tsx` na zadnjem boku iza vrata
+  (centar 66, 76; razmera 0,65), iznad trake, kao `<g data-testid="car-sticker" data-sticker="…">`; isti
+  `data-sticker` nosi i koren `car`. Bez nalepnice (ili sa nepoznatim id-jem, `isStickerId`) ne crta se ništa — nema
+  praznog okvira ni atributa.
 - Mapiranje faze → stanje auta: `speaking|speakingFinal` → `talking`; `gap|listening|waitingConfirm` →
   `listening` (u `waitingConfirm` farovi svetle bez pulsa); `advancing|finishing` → `driving`; ostalo `idle`.
 - **Track** layout (ADR-0013, T-044): `ui/components/trackLayout.ts` je `core`-nezavisna geometrija **sveta** staze u
@@ -1015,7 +1023,8 @@ Hash router (`#/...`, ADR-0002). Rute:
 | `parent-gear` | zupčanik (početni i staza) |
 | `pin-pad`, `pin-key-<0-9>`, `pin-delete`, `pin-cancel` | PIN overlay |
 | `race-screen` + `data-phase`, `data-flag-index`, `data-attempt`, `data-input-mode` | koren staze |
-| `car` + `data-state` | auto |
+| `car` + `data-state`, `data-sticker` (samo sa nalepnicom) | auto |
+| `car-stripe` (`fill` = boja), `car-sticker` + `data-sticker` | traka i nalepnica na autu (samo kad postoje) |
 | `track` | SVG staze (svet) |
 | `race-viewport` | prozor kamere (ceo ekran staze, `overflow: hidden`) |
 | `race-world` | sloj sveta koji kamera pomera (`transform`) |

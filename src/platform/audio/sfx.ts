@@ -29,13 +29,18 @@ export interface Note {
 }
 
 // Notes (Hz)
+const G3 = 196;
+const D4 = 293.66;
 const G4 = 392;
 const B4 = 493.88;
 const C5 = 523.25;
 const E5 = 659.25;
+const D5 = 587.33;
 const G5 = 783.99;
+const C6 = 1046.5;
+const E6 = 1318.51;
 
-/** Sound table. The garage horns (horn-high, horn-low, horn-melody) are added in T-030. */
+/** Sound table: every `SfxName` (the garage horns horn-high, horn-low and horn-melody since T-030). */
 export const SOUNDS: { readonly [K in SfxName]?: readonly Note[] } = {
   // Motor "brrrm": rising sawtooth through a lowpass, with a rattle.
   engine: [
@@ -84,6 +89,24 @@ export const SOUNDS: { readonly [K in SfxName]?: readonly Note[] } = {
     { wave: 'square', freq: B4, start: 0, dur: 0.18, peak: 0.3, lowpass: 1800 },
     { wave: 'square', freq: G4, start: 0.25, dur: 0.3, peak: 0.3, lowpass: 1800 },
     { wave: 'square', freq: B4, start: 0.25, dur: 0.3, peak: 0.3, lowpass: 1800 },
+  ],
+  // High horn (reward): three quick bright "bip" beeps of a high major third C6+E6.
+  'horn-high': [0, 0.15, 0.3].flatMap((start) => [
+    { wave: 'triangle' as const, freq: C6, start, dur: 0.1, peak: 0.4 },
+    { wave: 'triangle' as const, freq: E6, start, dur: 0.1, peak: 0.4 },
+  ]),
+  // Low horn (reward): two long, round "tuuut" honks of a low fifth G3+D4.
+  'horn-low': [0, 0.5].flatMap((start) => [
+    { wave: 'square' as const, freq: G3, start, dur: 0.4, peak: 0.35, lowpass: 900 },
+    { wave: 'square' as const, freq: D4, start, dur: 0.4, peak: 0.35, lowpass: 900 },
+  ]),
+  // Melody horn (reward): a cheerful rising tune C5-D5-E5-G5-C6, last note held.
+  'horn-melody': [
+    { wave: 'triangle', freq: C5, start: 0, dur: 0.12, peak: 0.55 },
+    { wave: 'triangle', freq: D5, start: 0.13, dur: 0.12, peak: 0.55 },
+    { wave: 'triangle', freq: E5, start: 0.26, dur: 0.12, peak: 0.55 },
+    { wave: 'triangle', freq: G5, start: 0.39, dur: 0.12, peak: 0.55 },
+    { wave: 'triangle', freq: C6, start: 0.52, dur: 0.35, peak: 0.55 },
   ],
 };
 

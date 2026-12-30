@@ -13,6 +13,8 @@ import { createAudioContextProvider } from './audioContext';
 import { MASTER_GAIN, SOUNDS, START_DELAY_S, createSfx, soundDuration } from './sfx';
 
 const BASIC: SfxName[] = ['engine', 'engineSoft', 'tink', 'joy', 'fanfare', 'horn-basic'];
+const HORNS: SfxName[] = ['horn-basic', 'horn-high', 'horn-low', 'horn-melody'];
+const ALL: SfxName[] = [...BASIC, 'horn-high', 'horn-low', 'horn-melody'];
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -73,7 +75,7 @@ function rampTarget(param: FakeAudioParam): number {
 }
 
 describe('Sfx.play graph', () => {
-  it.each(BASIC)('%s creates oscillators routed through a master gain ≤ 0.3', (name) => {
+  it.each(ALL)('%s creates oscillators routed through a master gain ≤ 0.3', (name) => {
     const { ctx, sfx } = setup();
     void sfx.play(name);
     const c = ctx!;
@@ -98,7 +100,7 @@ describe('Sfx.play graph', () => {
 
   it('reuses one master gain for all sounds', () => {
     const { ctx, sfx } = setup();
-    for (const name of BASIC) void sfx.play(name);
+    for (const name of ALL) void sfx.play(name);
     master(ctx!);
   });
 
@@ -153,7 +155,7 @@ describe('Sfx.play graph', () => {
     }
   });
 
-  it.each(BASIC)('%s never goes down in pitch (no sad sounds)', (name) => {
+  it.each(ALL)('%s never goes down in pitch (no sad sounds)', (name) => {
     const { ctx, sfx } = setup();
     void sfx.play(name);
     const oscs = voices(ctx!).sort(
@@ -203,6 +205,80 @@ describe('Sfx.play graph', () => {
   });
 });
 
+/** Tone sequence of a played sound: [start offset (s), frequency (Hz)] per voice, in time order. */
+function toneSequence(name: SfxName): [number, number][] {
+  const { ctx, sfx } = setup();
+  void sfx.play(name);
+  const t0 = START_DELAY_S;
+  return voices(ctx!)
+    .map((o): [number, number] => [
+      Math.round((o.startTime! - t0) * 1000) / 1000,
+      o.frequency.events[0].value,
+    ])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+/** Starts of the separate tones (chords count once). */
+function toneStarts(name: SfxName): number[] {
+  return [...new Set(toneSequence(name).map(([t]) => t))];
+}
+
+/** Mean frequency of a sound's voices. */
+function meanFreq(name: SfxName): number {
+  const seq = toneSequence(name);
+  return seq.reduce((sum, [, f]) => sum + f, 0) / seq.length;
+}
+
+describe('Sfx.play garage horns (T-030)', () => {
+  it.each(HORNS)('%s is defined and plays real oscillators', (name) => {
+    expect(SOUNDS[name]?.length).toBeGreaterThan(0);
+    expect(toneSequence(name).length).toBeGreaterThan(0);
+    expect(soundDuration(name)).toBeGreaterThan(0);
+    // A horn is short: at most ~1.5 s.
+    expect(soundDuration(name)).toBeLessThanOrEqual(1.5);
+  });
+
+  it('every horn plays a different tone sequence', () => {
+    const sequences = HORNS.map((name) => JSON.stringify(toneSequence(name)));
+    expect(new Set(sequences).size).toBe(HORNS.length);
+  });
+
+  it('horn-high is higher than the basic horn, horn-low lower', () => {
+    expect(meanFreq('horn-high')).toBeGreaterThan(meanFreq('horn-basic'));
+    expect(meanFreq('horn-low')).toBeLessThan(meanFreq('horn-basic'));
+    // Every tone of horn-high is above every tone of horn-low.
+    const highest = Math.max(...toneSequence('horn-low').map(([, f]) => f));
+    const lowest = Math.min(...toneSequence('horn-high').map(([, f]) => f));
+    expect(lowest).toBeGreaterThan(highest);
+  });
+
+  it('horn-high beeps three times; horn-low honks twice, longer', () => {
+    expect(toneStarts('horn-high')).toHaveLength(3);
+    expect(toneStarts('horn-low')).toHaveLength(2);
+    expect(soundDuration('horn-low')).toBeGreaterThan(soundDuration('horn-basic'));
+  });
+
+  it('horn-melody is a rising melody of single notes (at least 4 different pitches)', () => {
+    const seq = toneSequence('horn-melody');
+    expect(toneStarts('horn-melody')).toHaveLength(seq.length);
+    const freqs = seq.map(([, f]) => f);
+    expect(new Set(freqs).size).toBeGreaterThanOrEqual(4);
+    for (let i = 1; i < freqs.length; i++) expect(freqs[i]).toBeGreaterThan(freqs[i - 1]);
+  });
+
+  it('resolves when the horn is over (through the Clock)', async () => {
+    for (const name of ['horn-high', 'horn-low', 'horn-melody'] as const) {
+      const { clock, sfx } = setup();
+      const ms = Math.ceil((START_DELAY_S + soundDuration(name)) * 1000);
+      const p = sfx.play(name);
+      clock.advance(ms - 1);
+      expect(await isSettled(p)).toBe(false);
+      clock.advance(1);
+      expect(await isSettled(p)).toBe(true);
+    }
+  });
+});
+
 describe('Sfx.play timing and failures', () => {
   it('resolves when the sound is over (through the Clock)', async () => {
     const { clock, sfx } = setup();
@@ -217,7 +293,7 @@ describe('Sfx.play timing and failures', () => {
 
   it('is a no-op that resolves at once without an AudioContext', async () => {
     const { clock, sfx } = setup(null);
-    for (const name of BASIC) {
+    for (const name of ALL) {
       const p = sfx.play(name);
       expect(await isSettled(p)).toBe(true);
     }
@@ -225,9 +301,9 @@ describe('Sfx.play timing and failures', () => {
     expect(() => sfx.unlock()).not.toThrow();
   });
 
-  it('resolves at once for a sound that is not defined yet (garage horns, T-030)', async () => {
+  it('resolves at once for a sound that is not in the table', async () => {
     const { ctx, sfx } = setup();
-    expect(await isSettled(sfx.play('horn-melody'))).toBe(true);
+    expect(await isSettled(sfx.play('horn-bogus' as SfxName))).toBe(true);
     expect(ctx!.oscillators).toHaveLength(0);
   });
 

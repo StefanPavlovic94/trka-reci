@@ -2,6 +2,15 @@
 // number in a circle. Original simple shapes, pure SVG, drawn around the origin in a 40 × 40 box
 // (-20..20), so they can be placed with a `transform` (finish screen now, the car and garage later).
 
+/** Ids of the stickers that have a drawing (the values of the sticker rewards). */
+export const STICKER_IDS = ['star', 'lightning', 'flame', 'heart', 'number'] as const;
+export type StickerId = (typeof STICKER_IDS)[number];
+
+/** True when `id` is a sticker with a drawing (unknown ids draw nothing). */
+export function isStickerId(id: string | null | undefined): id is StickerId {
+  return (STICKER_IDS as readonly (string | null | undefined)[]).includes(id);
+}
+
 export interface StickerShapeProps {
   /** Sticker id (the reward's value): 'star' | 'lightning' | 'flame' | 'heart' | 'number'. */
   sticker: string;
