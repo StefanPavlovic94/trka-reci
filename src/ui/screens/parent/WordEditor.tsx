@@ -150,7 +150,8 @@ export function WordEditor(props: WordEditorProps) {
   };
 
   const title = wordId === undefined ? strings.wordEditor.titleNew : strings.wordEditor.titleEdit;
-  const showTextError = touched && textError !== null;
+  // "Empty" waits until the parent touches the field; a too long stored text (e.g. imported) shows at once.
+  const showTextError = textError === 'tooLong' || (touched && textError !== null);
   const textErrorMessage =
     textError === 'empty'
       ? strings.wordEditor.textEmpty

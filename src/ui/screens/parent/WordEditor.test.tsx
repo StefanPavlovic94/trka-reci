@@ -247,6 +247,14 @@ describe('WordEditor: an existing word', () => {
     expect(await services.repo.listWords('l3')).toHaveLength(8);
   });
 
+  it('a stored text longer than 40 characters says why it cannot be saved', async () => {
+    const word = (await services.repo.getWord('l3-pas'))!;
+    await services.repo.saveWord({ ...word, text: 'p'.repeat(45) });
+    await renderEditor({ wordId: 'l3-pas' });
+    expect(screen.getByRole('alert').textContent).toBe('Tekst može imati najviše 40 znakova.');
+    expect(saveButton().disabled).toBe(true);
+  });
+
   it('Otkaži does not change the word', async () => {
     const before = await services.repo.getWord('l3-maca');
     await renderEditor({ wordId: 'l3-maca' });
