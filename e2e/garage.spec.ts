@@ -48,8 +48,9 @@ async function expectChildFriendly(page: Page): Promise<void> {
   for (let i = 0; i < count; i++) {
     const button = buttons.nth(i);
     const box = (await button.boundingBox())!;
-    expect(box.width, await button.getAttribute('data-testid')).toBeGreaterThanOrEqual(64);
-    expect(box.height, await button.getAttribute('data-testid')).toBeGreaterThanOrEqual(64);
+    const name = (await button.getAttribute('data-testid')) ?? `button ${i}`;
+    expect(box.width, name).toBeGreaterThanOrEqual(64);
+    expect(box.height, name).toBeGreaterThanOrEqual(64);
     expect((await button.getAttribute('aria-label'))?.trim()).toBeTruthy();
   }
   const text = await page.getByTestId('garage-screen').innerText();
