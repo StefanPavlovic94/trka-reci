@@ -3,7 +3,8 @@
 // garage, statistics) as trka-reci-YYYY-MM-DD.trka.json; "Uvezi" reads such a file, validates it fully
 // (parseBackup, data URLs decoded), asks "Ovo će zameniti sve postojeće podatke" and only then replaces
 // all data (settingsStore.save + repo.replaceAll in one transaction) and reloads the signals. Any error
-// is shown inline and leaves the data untouched.
+// is shown inline and leaves the data untouched. Below it: the section "Uvoz iz Govornog trenera"
+// (GtbImportSection, .gtb import).
 import { useCallback, useState } from 'preact/hooks';
 import { PARENT_HOME_HASH } from '../../../app/router';
 import { useServices } from '../../../app/services';
@@ -20,6 +21,7 @@ import {
   snapshotToBackup,
 } from './backupTransfer';
 import { ConfirmDialog } from './ConfirmDialog';
+import { GtbImportSection } from './GtbImportSection';
 import './parent.css';
 import './BackupScreen.css';
 
@@ -185,6 +187,8 @@ export function BackupScreen() {
           {status ?? ''}
         </p>
       </section>
+
+      <GtbImportSection />
 
       {pending && (
         <ConfirmDialog

@@ -259,6 +259,22 @@ export const strings = {
     importCancelled: 'Uvoz je otkazan. Podaci nisu promenjeni.',
     importFailed: 'Uvoz nije uspeo. Podaci nisu promenjeni.',
   },
+  parentGtb: {
+    /** BackupScreen (#/roditelj/backup), section "Uvoz iz Govornog trenera" (.gtb, architecture §12.2). */
+    title: 'Uvoz iz Govornog trenera',
+    hint: 'Kartice iz aplikacije Govorni trener (.gtb) postaju reči izabranog nivoa, sa slikom, snimkom i listom za prolaz. Dodaju se na kraj nivoa; reči koje u nivou već postoje se preskaču, a ništa se ne briše.',
+    chooseFile: 'Izaberi .gtb fajl',
+    noFile: 'Fajl nije izabran.',
+    chosenFile: (fileName: string) => `Izabran fajl: „${fileName}“`,
+    level: 'Nivo',
+    includeEasy: 'Uvezi i lake kartice',
+    import: 'Uvezi',
+    importing: 'Uvozim kartice…',
+    report: (imported: number, skipped: number, missing: number) =>
+      `Uvezeno: ${imported}, preskočeno (već postoji): ${skipped}, bez slike/snimka: ${missing}.`,
+    readFailed: 'Fajl nije moguće pročitati.',
+    importFailed: 'Uvoz nije uspeo. Podaci nisu promenjeni.',
+  },
   parentAbout: {
     /** AboutScreen (#/roditelj/o-igri): a short guide for the parent. */
     title: 'O igri',
