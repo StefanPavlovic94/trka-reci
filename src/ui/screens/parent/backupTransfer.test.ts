@@ -5,13 +5,8 @@ import { DEFAULT_SETTINGS } from '../../../core/settings/settings';
 import { MemoryRepository } from '../../../storage/memoryRepository';
 import type { RepositorySnapshot } from '../../../storage/repository';
 import { createSettingsStore, type KeyValueStorage } from '../../../storage/settingsStore';
-import {
-  MISSING_IMAGE_EMOJI,
-  applyBackup,
-  backupFileName,
-  backupToSnapshot,
-  snapshotToBackup,
-} from './backupTransfer';
+import { MISSING_IMAGE_EMOJI } from '../../components/WordImage';
+import { applyBackup, backupFileName, backupToSnapshot, snapshotToBackup } from './backupTransfer';
 
 const bytesOf = async (blob: Blob) => [...new Uint8Array(await blob.arrayBuffer())];
 

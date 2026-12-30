@@ -9,9 +9,7 @@ import { localDate } from '../../../core/stats/stats';
 import { blobToDataUrl, dataUrlToBlob } from '../../../platform/media/dataUrl';
 import type { Repository, RepositorySnapshot } from '../../../storage/repository';
 import type { SettingsStore } from '../../../storage/settingsStore';
-
-/** Picture of a word whose stored photo is missing (same fallback as a failed .gtb image). */
-export const MISSING_IMAGE_EMOJI = '🖼️';
+import { MISSING_IMAGE_EMOJI } from '../../components/WordImage';
 
 /** MIME type of the downloaded backup file. */
 export const BACKUP_MIME_TYPE = 'application/json';
