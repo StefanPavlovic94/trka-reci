@@ -154,6 +154,17 @@ async function expectNoErrorSigns(page: Page): Promise<void> {
   await expect(page.getByTestId('confetti')).toHaveCount(0);
 }
 
+/**
+ * Tests that answer with `say` run the game 4× slower than the default e2e scale (8 s silence →
+ * 1.6 s instead of 400 ms), so a slow CI machine cannot let the silence timer expire between
+ * "listening" and the test's `say` (which would count an extra failed attempt).
+ */
+async function roomierGameTime(page: Page): Promise<void> {
+  await page.addInitScript((scale) => {
+    (window as unknown as FakeWindow).__TRKA_E2E__.timeScale = scale;
+  }, E2E_TIME_SCALE * 4);
+}
+
 test.beforeEach(async ({ page }) => {
   await installFakes(page);
   await recordTimeline(page);
@@ -163,6 +174,7 @@ test(`unknown words: the car says the word ${MAX}× (attempt 1 → ${MAX}), slow
   page,
 }) => {
   expect(MAX).toBe(3);
+  await roomierGameTime(page);
   await startLevel(page, 'l1');
   const root = page.getByTestId('race-screen');
 
@@ -271,6 +283,7 @@ test('maxAttempts=1 (localStorage): the car moves on right after the first faile
   await page.addInitScript(() =>
     localStorage.setItem('trka.settings', JSON.stringify({ maxAttempts: 1 })),
   );
+  await roomierGameTime(page);
   await startLevel(page, 'l1');
   const root = page.getByTestId('race-screen');
 
