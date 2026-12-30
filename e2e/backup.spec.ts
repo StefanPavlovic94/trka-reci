@@ -69,9 +69,13 @@ async function exportBackup(page: Page) {
 /** Chooses `file` in the "Uvezi" input. */
 async function chooseImport(page: Page, file: string | { name: string; buffer: Buffer }) {
   await page
-    .getByLabel('Uvezi')
+    .getByLabel('Uvezi', { exact: true })
     .setInputFiles(typeof file === 'string' ? file : { ...file, mimeType: 'application/json' });
 }
+
+/** Status line of the "Backup" section (the screen also has the .gtb import section). */
+const backupStatus = (page: Page) =>
+  page.getByRole('region', { name: 'Backup', exact: true }).getByRole('status');
 
 /** Writes statistics buckets straight into IndexedDB (as earlier races would have). */
 async function putStats(page: Page, buckets: StatBucket[]): Promise<void> {
@@ -183,7 +187,7 @@ test('export, then delete the word and change the settings, then import: everyth
   const exported = await exportBackup(page);
   expect(exported.name).toMatch(/^trka-reci-\d{4}-\d{2}-\d{2}\.trka\.json$/);
   expect(exported.name).toBe(`trka-reci-${day.key}.trka.json`);
-  await expect(page.getByRole('status')).toHaveText(`Backup je sačuvan kao „${exported.name}“.`);
+  await expect(backupStatus(page)).toHaveText(`Backup je sačuvan kao „${exported.name}“.`);
   const { file } = exported;
   expect(file.app).toBe('trka-reci');
   expect(file.format).toBe('trka-backup');
@@ -223,7 +227,7 @@ test('export, then delete the word and change the settings, then import: everyth
   await expect(confirm).toContainText('Ovo će zameniti sve postojeće podatke');
   await confirm.getByRole('button', { name: 'Zameni' }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveText(/^Backup je uvezen \(\d+ reči?\)\.$/);
+  await expect(backupStatus(page)).toHaveText(/^Backup je uvezen \(\d+ reči?\)\.$/);
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   // The word is back, in its place, with its photo and recording.
@@ -310,7 +314,7 @@ test('cancelling the import confirmation changes nothing', async ({ page }) => {
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Otkaži' }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveText('Uvoz je otkazan. Podaci nisu promenjeni.');
+  await expect(backupStatus(page)).toHaveText('Uvoz je otkazan. Podaci nisu promenjeni.');
 
   expect(await rowIds(page, 'l2')).toEqual(before);
   await goParent(page, '#/roditelj/podesavanja');
