@@ -76,6 +76,7 @@ async function setup(opts: Setup = {}) {
   const clipPlayer = opts.clipPlayer ?? new FakeClipPlayer();
   const sfx = new FakeSfx();
   const onRaceCompleted = vi.fn();
+  const onGarageChanged = vi.fn();
   const deps: RaceControllerDeps = {
     repo,
     clock,
@@ -89,6 +90,7 @@ async function setup(opts: Setup = {}) {
     levelId,
     settings: { ...DEFAULT_SETTINGS, ...opts.settings },
     onRaceCompleted,
+    onGarageChanged,
   };
   const controller = createRaceController(deps, options);
   controllers.push(controller);
@@ -105,7 +107,24 @@ async function setup(opts: Setup = {}) {
     state,
     currentWord,
     onRaceCompleted,
+    onGarageChanged,
   };
+}
+
+type Race = Awaited<ReturnType<typeof setup>>;
+
+/** Plays a whole race with recognized words up to `finished` and waits for the repository writes. */
+async function finishRace(t: Race): Promise<void> {
+  await t.controller.start();
+  for (let flag = 0; flag < 5; flag++) {
+    await tick();
+    t.clock.advance(TIMING.gapMs);
+    t.recognizer.emitResult(t.currentWord().text);
+    t.clock.advance(TIMING.driveMs);
+  }
+  t.clock.advance(TIMING.finishMs);
+  expect(t.state().phase).toBe('finished');
+  await t.controller.flush();
 }
 
 describe('raceController: a full race', () => {
@@ -185,6 +204,78 @@ describe('raceController: a full race', () => {
     await t.controller.start();
     expect(t.state()).toMatchObject({ phase: 'idle', words: [] });
     expect((t.synth as FakeSynth).spoken).toHaveLength(0);
+  });
+});
+
+describe('raceController: rewards (T-029)', () => {
+  it('the first finished race grants the yellow stripe, puts it on the car and saves the garage', async () => {
+    const t = await setup();
+    expect(t.controller.newReward.value).toBeNull();
+    await finishRace(t);
+
+    expect(t.controller.newReward.value).toEqual({
+      id: 'stripe-yellow',
+      kind: 'stripe',
+      value: '#FFD600',
+    });
+    const garage = await t.repo.getGarage();
+    expect(garage).toEqual({
+      earnedRewardIds: ['stripe-yellow'],
+      stripe: 'stripe-yellow',
+      sticker: null,
+      horn: 'horn-basic',
+    });
+    expect(t.onGarageChanged).toHaveBeenCalledWith(garage);
+  });
+
+  it('grants by the number of finished races (3rd race → horn, only added to the earned ones)', async () => {
+    const repo = new MemoryRepository();
+    await repo.saveProgress({ unlockedLevelIds: ['l1', 'l2'], completedRaces: 2 });
+    await repo.saveGarage({
+      earnedRewardIds: ['stripe-yellow', 'sticker-star'],
+      stripe: null,
+      sticker: 'sticker-star',
+      horn: 'horn-basic',
+    });
+    const t = await setup({ repo });
+    await finishRace(t);
+
+    expect(t.controller.newReward.value?.id).toBe('horn-high');
+    expect(await repo.getGarage()).toEqual({
+      earnedRewardIds: ['stripe-yellow', 'sticker-star', 'horn-high'],
+      stripe: null,
+      sticker: 'sticker-star',
+      horn: 'horn-basic',
+    });
+    expect((await repo.getProgress()).completedRaces).toBe(3);
+  });
+
+  it('after the 12th reward the trophy comes without a new reward; the garage is not written', async () => {
+    const repo = new MemoryRepository();
+    await repo.saveProgress({ unlockedLevelIds: ['l1'], completedRaces: 12 });
+    const saveGarage = vi.spyOn(repo, 'saveGarage');
+    const t = await setup({ repo });
+    await finishRace(t);
+
+    expect(t.controller.newReward.value).toBeNull();
+    expect(saveGarage).not.toHaveBeenCalled();
+    expect(t.onGarageChanged).not.toHaveBeenCalled();
+    expect(t.onRaceCompleted).toHaveBeenCalled();
+    expect((await repo.getProgress()).completedRaces).toBe(13);
+  });
+
+  it('a failing garage write is logged; the progress is still saved and no reward is shown', async () => {
+    const repo = new MemoryRepository();
+    vi.spyOn(repo, 'saveGarage').mockRejectedValue(new Error('quota'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const t = await setup({ repo });
+    await finishRace(t);
+
+    expect((await repo.getProgress()).completedRaces).toBe(1);
+    expect(t.onRaceCompleted).toHaveBeenCalled();
+    expect(t.controller.newReward.value).toBeNull();
+    expect(t.onGarageChanged).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
   });
 });
 

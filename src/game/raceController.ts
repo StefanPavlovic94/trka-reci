@@ -3,8 +3,9 @@
 // It publishes the state as a signal for the UI and draws nothing itself.
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { getLevel } from '../core/content/defaultContent';
-import type { LevelId, Progress, Settings, Word } from '../core/model';
+import type { Garage, LevelId, Progress, Reward, Settings, Word } from '../core/model';
 import { completeRace } from '../core/progress/progress';
+import { grantNext } from '../core/rewards/rewards';
 import {
   FINISH_FLAG,
   TIMING,
@@ -45,6 +46,8 @@ export interface RaceControllerOptions {
   settings: Settings;
   /** Called with the saved progress after a finished race (e.g. to refresh the app's signal). */
   onRaceCompleted?: (progress: Progress) => void;
+  /** Called with the saved garage after a finished race granted a new reward (architecture §9.3). */
+  onGarageChanged?: (garage: Garage) => void;
 }
 
 export interface RaceController {
@@ -52,13 +55,18 @@ export interface RaceController {
   readonly raceState: ReadonlySignal<RaceState>;
   /** Incremented on every `confetti` effect; the UI shows a short confetti burst when it changes. */
   readonly confetti: ReadonlySignal<number>;
+  /**
+   * The reward granted for this race (shown on the finish screen); null before the finish, when the
+   * catalog is used up or when saving it failed.
+   */
+  readonly newReward: ReadonlySignal<Reward | null>;
   /** Picks the words (wordPicker + statistics from the repository) and sends `START`. Once only. */
   start(): Promise<void>;
   /** Parent's confirmation (PARENT_CONFIRM). */
   confirm(): void;
   /** Tap on the word bubble (BUBBLE_TAP): repeat the word. */
   tapBubble(): void;
-  /** Resolves when every repository write issued so far (statistics, progress) has finished. */
+  /** Resolves when every repository write issued so far (statistics, progress, garage) has finished. */
   flush(): Promise<void>;
   /** Leaving the track: stops speech, the recognizer and every timer; later events are ignored. */
   dispose(): void;
@@ -89,6 +97,7 @@ export function createRaceController(
 
   const raceState = signal<RaceState>(initRace(levelId, [], config));
   const confetti = signal(0);
+  const newReward = signal<Reward | null>(null);
 
   let started = false;
   let disposed = false;
@@ -164,6 +173,12 @@ export function createRaceController(
           const progress = completeRace(await repo.getProgress(), effect.levelId);
           await repo.saveProgress(progress);
           options.onRaceCompleted?.(progress);
+          // The reward of this race, by the number of finished races (ADR-0005).
+          const granted = grantNext(await repo.getGarage(), progress.completedRaces);
+          if (!granted.reward) return;
+          await repo.saveGarage(granted.garage);
+          newReward.value = granted.reward;
+          options.onGarageChanged?.(granted.garage);
         });
         break;
     }
@@ -251,6 +266,7 @@ export function createRaceController(
   return {
     raceState,
     confetti,
+    newReward,
     async start() {
       if (started) return;
       started = true;
