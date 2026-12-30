@@ -5,15 +5,16 @@
 // a short confetti burst; at the finish the trophy and the big house button (back to #/). The
 // discreet thumb button (bottom left) is the parent's confirmation; when the microphone is unavailable
 // a non-blocking strip tells the parent to use it (the only text, meant for the parent). The parent
-// gear (top right, hold 3 s + PIN) stops the race and goes to the home screen (ADR-0006). The new
-// reward comes in a later task.
+// gear (top right, hold 3 s + PIN) stops the race and goes to the home screen (ADR-0006). The finish
+// shows the icon of the reward granted for the race (architecture §9.3).
 import { useEffect, useState } from 'preact/hooks';
 import { HOME_HASH, navigate } from '../../app/router';
 import { useServices, type AppServices } from '../../app/services';
-import { progress, settings } from '../../app/state';
+import { garage, progress, settings } from '../../app/state';
 import { getLevel } from '../../core/content/defaultContent';
-import type { LevelId } from '../../core/model';
+import type { LevelId, Reward } from '../../core/model';
 import { isUnlocked } from '../../core/progress/progress';
+import { hornSound } from '../../core/rewards/rewards';
 import { createRaceController, type RaceController } from '../../game/raceController';
 import { readTimeScale } from '../../platform/clock';
 import { Bubble } from '../components/Bubble';
@@ -22,6 +23,7 @@ import { HomeIcon, ThumbUpIcon } from '../components/icons';
 import { MicBanner } from '../components/MicBanner';
 import { ParentGate } from '../components/ParentGate';
 import { RaceStage } from '../components/RaceStage';
+import { RewardIcon } from '../components/RewardIcon';
 import { Trophy } from '../components/Trophy';
 import { strings } from '../strings';
 import {
@@ -60,6 +62,10 @@ function newController(services: AppServices, levelId: LevelId): RaceController 
       // The home screen shows the newly unlocked level right away.
       onRaceCompleted: (saved) => {
         progress.value = saved;
+      },
+      // The home screen's car wears the new stripe/sticker right away.
+      onGarageChanged: (saved) => {
+        garage.value = saved;
       },
     },
   );
@@ -126,7 +132,13 @@ function RacePlay({ levelId }: RaceScreenProps) {
         <MicBanner show={state.micNotice} />
       </div>
       <Confetti burst={controller.confetti.value} />
-      {phase === 'finished' && <RaceFinish />}
+      {phase === 'finished' && (
+        <RaceFinish
+          reward={controller.newReward.value}
+          carNumber={carNumber}
+          onHorn={(reward) => void services.sfx.play(hornSound(reward.value)).catch(() => {})}
+        />
+      )}
       <ParentGate
         class="race__gear"
         onUnlock={() => {
@@ -140,13 +152,20 @@ function RacePlay({ levelId }: RaceScreenProps) {
   );
 }
 
+interface RaceFinishProps {
+  /** The reward granted for this race; null (empty slot, hidden) when there is none (yet). */
+  reward: Reward | null;
+  carNumber: number;
+  onHorn: (reward: Reward) => void;
+}
+
 /**
- * The finish (PRD §3.2): trophy, the slot for the new reward (`reward-new`, empty until T-029) and the
- * big house button back to the home screen. The progress is saved by the controller (completeRace);
+ * The finish (PRD §3.2): trophy, the icon of the new reward (`reward-new`; empty when the catalog is
+ * used up) and the big house button back to the home screen. The progress is saved by the controller (completeRace);
  * leaving unmounts the screen, which disposes the race. `replace`: a back gesture on the home screen
  * does not restart the finished race.
  */
-function RaceFinish() {
+function RaceFinish({ reward, carNumber, onHorn }: RaceFinishProps) {
   return (
     <div
       class="race__finish"
@@ -157,16 +176,27 @@ function RaceFinish() {
       <div class="race__trophy">
         <Trophy />
       </div>
-      <div class="race__reward" data-testid="reward-new" />
-      <button
-        type="button"
-        class="race__home"
-        data-testid="go-home"
-        aria-label={strings.race.goHome}
-        onClick={() => navigate(HOME_HASH, { replace: true })}
-      >
-        <HomeIcon />
-      </button>
+      <div class="race__finish-row">
+        <div
+          class="race__reward"
+          data-testid="reward-new"
+          data-reward-id={reward?.id}
+          data-reward-kind={reward?.kind}
+        >
+          {reward && (
+            <RewardIcon reward={reward} carNumber={carNumber} onHorn={() => onHorn(reward)} />
+          )}
+        </div>
+        <button
+          type="button"
+          class="race__home"
+          data-testid="go-home"
+          aria-label={strings.race.goHome}
+          onClick={() => navigate(HOME_HASH, { replace: true })}
+        >
+          <HomeIcon />
+        </button>
+      </div>
     </div>
   );
 }

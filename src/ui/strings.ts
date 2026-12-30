@@ -21,7 +21,7 @@ export const strings = {
     screen: (order: number) => `Staza ${order}`,
     /** The word bubble above the car; tapping it repeats the word (the word itself is not shown). */
     bubble: 'Ponovi reč',
-    /** The finish: trophy (and the new reward, T-029) after the 5th flag. */
+    /** The finish: trophy and the new reward after the 5th flag. */
     finish: 'Cilj! Pehar',
     /** Big house button on the finish: back to the home screen. */
     goHome: 'Kući',
@@ -32,6 +32,13 @@ export const strings = {
      * with the thumb only). The only text on the race screen; it is not meant for the child.
      */
     micBanner: 'Mikrofon nije dostupan. Dodirnite palac kad dete pokuša.',
+  },
+  reward: {
+    /** The new reward on the finish screen (and later in the garage); no visible text for the child. */
+    stripe: 'Nova traka',
+    sticker: 'Nova nalepnica',
+    /** A horn reward is a button: tapping it plays the horn. */
+    horn: 'Nova truba',
   },
   parentGate: {
     /** The parent gear (home and race screen): hold for 3 s, then the PIN. */

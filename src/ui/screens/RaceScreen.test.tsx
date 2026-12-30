@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { createTestServices, withServices, type TestServices } from '../../app/testServices';
-import { progress, resetState, settings } from '../../app/state';
+import { garage, progress, resetState, settings } from '../../app/state';
 import { DEFAULT_WORDS } from '../../core/content/defaultContent';
 import type { Word } from '../../core/model';
 import { TIMING } from '../../core/race/raceMachine';
@@ -175,7 +175,7 @@ describe('RaceScreen', () => {
     expect(phase()).toBe('finishing');
   }
 
-  it('at the finish: trophy, empty new-reward slot and the house button; fanfare and praise with the car name', async () => {
+  it('at the finish: trophy, new-reward slot and the house button; fanfare and praise with the car name', async () => {
     const services = await seeded();
     await renderRace(services);
     await driveToFinish(services);
@@ -201,6 +201,55 @@ describe('RaceScreen', () => {
     expect(services.synth.texts.at(-1)).toBe('Bravo! Kiki je stigao na cilj!');
     await flush();
     expect(progress.value.unlockedLevelIds).toContain('l2');
+  });
+
+  it('the first finished race shows the new yellow stripe and updates the garage signal', async () => {
+    const services = await seeded();
+    await renderRace(services);
+    await driveToFinish(services);
+    advance(services, TIMING.finishMs);
+    await flush();
+
+    const slot = screen.getByTestId('reward-new');
+    expect(screen.getByTestId('race-finish').contains(slot)).toBe(true);
+    expect(slot.getAttribute('data-reward-id')).toBe('stripe-yellow');
+    expect(slot.getAttribute('data-reward-kind')).toBe('stripe');
+    expect(screen.getByTestId('reward-stripe').getAttribute('fill')).toBe('#FFD600');
+    expect(screen.getByRole('img', { name: 'Nova traka' })).toBeTruthy();
+    expect(screen.getByTestId('race-finish').textContent).toBe('');
+    expect(garage.value.stripe).toBe('stripe-yellow');
+    expect((await services.repo.getGarage()).earnedRewardIds).toEqual(['stripe-yellow']);
+  });
+
+  it('a horn reward is a button that plays its horn', async () => {
+    const services = await seeded();
+    await services.repo.saveProgress({ unlockedLevelIds: ['l1', 'l2'], completedRaces: 2 });
+    await renderRace(services);
+    await driveToFinish(services);
+    advance(services, TIMING.finishMs);
+    await flush();
+
+    expect(screen.getByTestId('reward-new').getAttribute('data-reward-id')).toBe('horn-high');
+    const horn = screen.getByRole('button', { name: 'Nova truba' });
+    expect(services.sfx.played).not.toContain('horn-high');
+    fireEvent.click(horn);
+    expect(services.sfx.played.at(-1)).toBe('horn-high');
+    // A horn is only added to the earned rewards.
+    expect(garage.value.horn).toBe('horn-basic');
+  });
+
+  it('after the whole catalog the trophy comes with an empty (hidden) reward slot', async () => {
+    const services = await seeded();
+    await services.repo.saveProgress({ unlockedLevelIds: ['l1'], completedRaces: 12 });
+    await renderRace(services);
+    await driveToFinish(services);
+    advance(services, TIMING.finishMs);
+    await flush();
+
+    expect(screen.getByTestId('trophy')).toBeTruthy();
+    expect(screen.getByTestId('reward-new').childNodes).toHaveLength(0);
+    expect(screen.getByTestId('reward-new').hasAttribute('data-reward-id')).toBe(false);
+    expect(raceCss).toMatch(/\.race__reward:empty\s*\{\s*display:\s*none/);
   });
 
   it('the praise at the finish uses the car and child names from settings', async () => {
