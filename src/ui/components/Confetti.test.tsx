@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/preact';
-import { CONFETTI_MS, CONFETTI_PIECES, Confetti } from './Confetti';
+import {
+  CONFETTI_FALL_MS,
+  CONFETTI_MAX_MS,
+  CONFETTI_MS,
+  CONFETTI_PIECES,
+  Confetti,
+} from './Confetti';
 import confettiCss from './Confetti.css?raw';
 
 beforeEach(() => {
@@ -56,11 +62,34 @@ describe('Confetti', () => {
     expect(screen.queryByTestId('confetti')).toBeNull();
   });
 
-  it('is CSS-animated (transform/opacity), ignores touches and respects reduced motion', () => {
+  it('is gone within 1.5 s: every piece finishes its fall before the burst is removed (T-038)', () => {
+    expect(CONFETTI_MAX_MS).toBeLessThanOrEqual(1500);
+    expect(CONFETTI_MS).toBeLessThanOrEqual(CONFETTI_MAX_MS);
+    expect(confettiCss).toMatch(
+      new RegExp(`animation:\\s*confetti-fall ${CONFETTI_FALL_MS / 1000}s[^;]*forwards`),
+    );
+    render(<Confetti burst={1} />);
+    const delays = [...screen.getByTestId('confetti').querySelectorAll('svg')].map((piece) =>
+      parseFloat((piece as SVGElement).style.animationDelay),
+    );
+    expect(delays).toHaveLength(CONFETTI_PIECES);
+    expect(Math.max(...delays) + CONFETTI_FALL_MS).toBeLessThanOrEqual(CONFETTI_MS);
+  });
+
+  it('is CSS-animated (transform/opacity) and ignores touches', () => {
     expect(confettiCss).toMatch(/\.confetti\s*\{[^}]*pointer-events:\s*none/);
     expect(confettiCss).toMatch(/@keyframes confetti-fall/);
-    expect(confettiCss).toMatch(/animation:\s*confetti-fall 0\.8s/);
-    expect(confettiCss).toMatch(/prefers-reduced-motion:\s*reduce/);
     expect(confettiCss).not.toMatch(/url\(/i);
+    const keyframes = confettiCss.match(/@keyframes confetti-fall\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+    const props = [...keyframes.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+    expect(new Set(props)).toEqual(new Set(['opacity', 'transform']));
+  });
+
+  it('is turned off for prefers-reduced-motion (T-038)', () => {
+    const reduced = confettiCss.match(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*)\}\s*$/,
+    );
+    expect(reduced, 'Confetti.css ends with a prefers-reduced-motion block').not.toBeNull();
+    expect(reduced?.[1]).toMatch(/\.confetti\s*\{[^}]*display:\s*none/);
   });
 });
