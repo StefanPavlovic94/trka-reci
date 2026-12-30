@@ -133,8 +133,9 @@ test('denied microphone: the mic banner shows, confirmOnly, no dialog/modal, the
 
   await finishWithThumb(page);
   await expect(modals(page)).toHaveCount(0);
-  // The recognizer is not restarted after the denial.
-  expect(await startCount(page)).toBe(1);
+  // The microphone preflight (getUserMedia) is denied, so no recognition session ever starts
+  // (Android would otherwise stack one permission prompt per restarted session).
+  expect(await startCount(page)).toBe(0);
 });
 
 for (const viewport of [

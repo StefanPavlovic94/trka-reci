@@ -35,6 +35,13 @@ export interface WebSpeechRecognizerDeps {
   Recognition: RecognitionConstructor | undefined;
   /** Restart throttle clock. */
   clock: Clock;
+  /**
+   * Asks for the microphone once, before the first recognition session (`getUserMedia`).
+   * Android Chrome otherwise shows a permission prompt for every restarted session; the prompts
+   * stack on top of each other and Android refuses them as an overlay ("Ovaj sajt ne može da vam
+   * traži dozvolu"). `undefined` → no preflight.
+   */
+  requestMicrophone?: () => Promise<boolean>;
 }
 
 interface RecognitionWindow {
@@ -48,7 +55,35 @@ export function browserRecognizerDeps(
   win: object | undefined = typeof window === 'undefined' ? undefined : window,
 ): WebSpeechRecognizerDeps {
   const w = win as RecognitionWindow | undefined;
-  return { Recognition: w?.SpeechRecognition ?? w?.webkitSpeechRecognition, clock };
+  return {
+    Recognition: w?.SpeechRecognition ?? w?.webkitSpeechRecognition,
+    clock,
+    requestMicrophone: microphoneRequester(win),
+  };
+}
+
+interface MediaWindow {
+  navigator?: {
+    mediaDevices?: {
+      getUserMedia?: (c: { audio: boolean }) => Promise<{ getTracks(): { stop(): void }[] }>;
+    };
+  };
+}
+
+/** `getUserMedia({ audio: true })` that releases the stream at once; `undefined` if unavailable. */
+export function microphoneRequester(win: object | undefined): (() => Promise<boolean>) | undefined {
+  const media = (win as MediaWindow | undefined)?.navigator?.mediaDevices;
+  if (!media?.getUserMedia) return undefined;
+  return async () => {
+    try {
+      const stream = await media.getUserMedia!({ audio: true });
+      for (const track of stream.getTracks()) track.stop();
+      return true;
+    } catch (error) {
+      console.error('getUserMedia failed', error);
+      return false;
+    }
+  };
 }
 
 /**
@@ -74,7 +109,11 @@ export function mapRecognitionError(code: string): RecognizerError | null {
 const FATAL_ERRORS: ReadonlySet<RecognizerError> = new Set(['not-allowed', 'network']);
 
 export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): SpeechRecognizer {
-  const { Recognition, clock } = deps;
+  const { Recognition, clock, requestMicrophone } = deps;
+  /** The microphone preflight succeeded (or there is none). */
+  let micGranted = requestMicrophone === undefined;
+  /** The preflight prompt is open: no session may start until it is answered. */
+  let micPending = false;
   let recognition: RecognitionLike | null = null;
   /** Listening is wanted: `start()` was called and neither `stop()` nor a fatal error followed. */
   let active = false;
@@ -95,6 +134,10 @@ export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): Speech
       }
       if (active) return;
       active = true;
+      if (!micGranted) {
+        askMicrophone(Recognition);
+        return;
+      }
       // A session still ending after stop() restarts on its `end`; a pending restart runs as planned.
       if (!running && restartTimer === null) launch(Recognition);
     },
@@ -112,6 +155,22 @@ export function createWebSpeechRecognizer(deps: WebSpeechRecognizerDeps): Speech
       }
     },
   };
+
+  function askMicrophone(Ctor: RecognitionConstructor): void {
+    if (micPending || !requestMicrophone) return;
+    micPending = true;
+    void requestMicrophone().then((granted) => {
+      micPending = false;
+      if (!granted) {
+        if (!active) return;
+        active = false;
+        recognizer.onError?.('not-allowed');
+        return;
+      }
+      micGranted = true;
+      if (active && !running && restartTimer === null) launch(Ctor);
+    });
+  }
 
   function instance(Ctor: RecognitionConstructor): RecognitionLike {
     if (recognition) return recognition;
