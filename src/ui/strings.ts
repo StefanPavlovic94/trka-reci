@@ -55,6 +55,39 @@ export const strings = {
     /** Leaves the parent area (ends the parent session). */
     backToGame: 'Nazad na igru',
   },
+  parentLevels: {
+    /** LevelsScreen (#/roditelj/nivoi). */
+    title: 'Nivoi i reči',
+    list: 'Nivoi',
+    /** Word count with the Serbian plural: 1 reč, 2 reči, 5 reči, 21 reč… */
+    wordCount: (count: number) =>
+      `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'reč' : 'reči'}`,
+    unlocked: 'Otključan',
+    /** Accessible name of the lock switch of one level. */
+    unlockedLabel: (levelName: string) => `Otključan: ${levelName}`,
+    firstAlwaysUnlocked: 'Prvi nivo je uvek otključan.',
+    noWords: 'Nema reči — nivo se ne može igrati.',
+    saveFailed: 'Čuvanje nije uspelo. Pokušajte ponovo.',
+  },
+  parentWords: {
+    /** LevelWordsScreen (#/roditelj/nivoi/:levelId). */
+    list: (levelName: string) => `Reči nivoa ${levelName}`,
+    empty: 'Ovaj nivo nema reči. Dok ne dodate bar jednu, nivo se ne može igrati.',
+    loading: 'Učitavanje…',
+    addWord: 'Dodaj reč',
+    hasRecording: 'ima snimak',
+    moveUp: (text: string) => `Pomeri gore: ${text}`,
+    moveDown: (text: string) => `Pomeri dole: ${text}`,
+    delete: 'Obriši',
+    deleteLabel: (text: string) => `Obriši: ${text}`,
+    confirmTitle: 'Brisanje reči',
+    confirmText: (text: string) =>
+      `Obrisati reč „${text}“? Brišu se i njena slika, snimak i statistika.`,
+    confirmDelete: 'Obriši',
+    cancel: 'Otkaži',
+    loadFailed: 'Reči nije moguće učitati.',
+    saveFailed: 'Čuvanje nije uspelo. Pokušajte ponovo.',
+  },
   placeholder: {
     /** Temporary screens until the real ones exist. */
     screen: 'Ekran u izradi',
