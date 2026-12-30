@@ -12,6 +12,7 @@ import { Car } from '../components/Car';
 import { GarageBackdrop } from '../components/GarageBackdrop';
 import { LevelMap } from '../components/LevelMap';
 import { ParentGate } from '../components/ParentGate';
+import { preventContextMenu } from '../components/preventContextMenu';
 import { strings } from '../strings';
 import './HomeScreen.css';
 
@@ -53,7 +54,12 @@ export function HomeScreen() {
   const { stripeColor, sticker } = carLook(garage.value);
 
   return (
-    <section class="home" data-testid="home-screen" aria-label={strings.home.screen}>
+    <section
+      class="home"
+      data-testid="home-screen"
+      aria-label={strings.home.screen}
+      onContextMenu={preventContextMenu}
+    >
       <div class="home__garage">
         <GarageBackdrop class="home__garage-bg" />
         <button

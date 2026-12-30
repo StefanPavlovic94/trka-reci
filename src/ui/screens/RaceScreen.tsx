@@ -25,6 +25,7 @@ import { ParentGate } from '../components/ParentGate';
 import { RaceStage } from '../components/RaceStage';
 import { RewardIcon } from '../components/RewardIcon';
 import { Trophy } from '../components/Trophy';
+import { preventContextMenu } from '../components/preventContextMenu';
 import { strings } from '../strings';
 import {
   carPosition,
@@ -98,6 +99,7 @@ function RacePlay({ levelId }: RaceScreenProps) {
       data-attempt={state.attempt}
       data-input-mode={state.inputMode}
       aria-label={strings.race.screen(getLevel(levelId).order)}
+      onContextMenu={preventContextMenu}
     >
       <RaceStage
         position={carPosition(state)}

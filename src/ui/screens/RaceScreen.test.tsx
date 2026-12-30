@@ -618,4 +618,13 @@ describe('RaceScreen', () => {
     expect(raceCss).toMatch(/\.race\s*\{[^}]*position:\s*relative/);
     expect(raceCss).toMatch(/\.race\s*\{[^}]*height:\s*100dvh/);
   });
+
+  it('suppresses the long-press context menu on the whole track (architecture §11.6)', async () => {
+    await renderRace(await seeded({ synth: new FakeSynth({ autoResolve: false }) }));
+    for (const el of [root(), ...root().querySelectorAll('button, svg')]) {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+  });
 });

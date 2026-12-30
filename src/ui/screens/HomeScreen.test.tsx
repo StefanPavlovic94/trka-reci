@@ -169,4 +169,14 @@ describe('HomeScreen', () => {
     const text = (screen.getByTestId('home-screen').textContent ?? '').replace(/\s/g, '');
     expect(text).toMatch(/^\d*$/);
   });
+
+  it('suppresses the long-press context menu on the whole screen (architecture §11.6)', () => {
+    render(withServices(<HomeScreen />));
+    const root = screen.getByTestId('home-screen');
+    for (const el of [root, ...root.querySelectorAll('button, svg')]) {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+  });
 });
