@@ -213,6 +213,32 @@ describe('raceController: speakWord', () => {
     expect(t.state().phase).toBe('gap'); // the clip's end sends SPEECH_ENDED
   });
 
+  it('the last attempt plays the recording slowly (ClipPlayer slow → playbackRate 0.75)', async () => {
+    const repo = new MemoryRepository();
+    await repo.putMedia({
+      id: 'rec-1',
+      kind: 'audio',
+      mimeType: 'audio/webm',
+      blob: new Blob(['voice'], { type: 'audio/webm' }),
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    const t = await setup({
+      repo,
+      levelId: 'l3',
+      settings: { maxAttempts: 3 },
+      words: [word('w-mama', 'l3', 'mama', { recordingId: 'rec-1' })],
+    });
+    await t.controller.start();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await tick();
+      t.clock.advance(TIMING.gapMs + TIMING.silenceMs); // silence → failed attempt
+    }
+    await tick();
+    expect(t.clipPlayer.played.map((p) => p.slow)).toEqual([false, false, false, true]);
+    expect((t.synth as FakeSynth).texts).not.toContain('mama');
+    expect(t.state()).toMatchObject({ phase: 'advancing', lastOutcome: 'fallback' });
+  });
+
   it('falls back to the synthesis when the recording is missing', async () => {
     const t = await setup({
       levelId: 'l3',
