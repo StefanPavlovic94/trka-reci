@@ -867,6 +867,19 @@ Hash router (`#/...`, ADR-0002). Rute:
   `ParentGate` odmah traži novi PIN, a staza pri sledećem ulasku koristi osetljivost, pokušaje, mikrofon i imena
   (`RaceScreen` čita `settings` pri ulasku). Čiste pomoćne funkcije (`parseCarNumber`, `validateCarName`,
   `validateChildName`, `applyDraft`, `validatePinChange`) su u `ui/screens/parent/settingsForm.ts`.
+- **ProgressScreen** (`ui/screens/parent/ProgressScreen.tsx`, `data-testid="parent-progress"` + `data-period`, T-032):
+  strelica nazad → `#/roditelj`. Prekidač `role="group"` "Prikaz statistike" sa dugmadima "Danas" (podrazumevano) i
+  "Ukupno" (`aria-pressed`). Pri ulasku čita `listWords` svih nivoa i `listStats`, pa prikazuje
+  `aggregate(buckets, localDate(clock.now()))[period]` (`clock` iz `AppServices`). Po jedna tabela po nivou
+  (`stats-level-<levelId>`, `<caption>` "<naziv nivoa> — danas|ukupno"; nivo bez reči se ne prikazuje) sa redom
+  `stats-row-<wordId>` za **svaku** reč nivoa po `order` (i bez statistike): tekst reči (`<th scope="row">`), Prikazano,
+  Prepoznato, Potvrđeno, Poslednji uspeh (ćelije `data-col="shown|recognized|confirmed|last-success"`); reč bez
+  statistike ima nule, a bez uspeha "—". Datum je lokalni dan uređaja `dd.mm.yyyy.`. Statistika reči koje ne postoje
+  se ignoriše. Čiste funkcije `buildProgressGroups` i `formatSuccessDate` su u `ui/screens/parent/progressView.ts`.
+  "Obriši statistiku" → dijalog potvrde (`confirm-clear-stats`, "Otkaži" / "Obriši") → `repo.clearStats` → tabela
+  se ponovo čita (nule) uz `role="status"` "Statistika je obrisana."; greška čitanja/brisanja → `role="alert"`.
+  Dijalozi potvrde u roditeljskom delu dele `ui/screens/parent/ConfirmDialog.tsx` (`role="alertdialog"`, fokus na
+  "Otkaži", Escape otkazuje); `ConfirmDelete` je njegova varijanta za brisanje reči.
 - **AboutScreen** (`ui/screens/parent/AboutScreen.tsx`, `data-testid="parent-about"`, T-028): strelica nazad →
   `#/roditelj`. Statičan tekst iz `strings.parentAbout`: istaknuta obavezna rečenica "Igra je dodatak vežbama, ne zamena
   za logopeda." (PRD §1) i odeljci `<section aria-labelledby>` sa `<h2>`: Kako se igra, Roditeljska potvrda (palac),
@@ -1023,7 +1036,8 @@ Roditeljski ekrani koriste pristupačne uloge/labele (`getByRole('button', { nam
 gde je potrebno (`parent-levels`, `parent-level-<levelId>` + `word-count`, `parent-level-words`,
 `word-row-<wordId>` + `has-recording`, `confirm-delete`, `word-editor` + `data-mode`, `pass-phrase-chip`,
 `word-picture` + `data-image-kind`, `word-picture-image`, `word-image` (slika u redu liste), `recording-state` +
-`data-recording`, `recording-now`, `recording-playing`, `parent-settings`, `stats-row-<wordId>`).
+`data-recording`, `recording-now`, `recording-playing`, `parent-settings`, `parent-progress` + `data-period`,
+`stats-level-<levelId>`, `stats-row-<wordId>` (ćelije `data-col`), `confirm-clear-stats`).
 
 ---
 

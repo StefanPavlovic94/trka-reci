@@ -115,6 +115,21 @@ describe('App', () => {
       expect(parentSession.value).toBe(true);
     });
 
+    it('with the session #/roditelj/napredak shows the progress; the back arrow goes to the menu', async () => {
+      render(withServices(<App />));
+      parentSession.value = true;
+      await goTo('#/roditelj/napredak');
+      expect(screen.getByTestId('app-shell').getAttribute('data-route')).toBe('parentProgress');
+      expect(screen.getByTestId('parent-progress')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Napredak');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('back'));
+        window.dispatchEvent(new Event('hashchange'));
+      });
+      expect(window.location.hash).toBe('#/roditelj');
+      expect(screen.getByTestId('parent-home')).toBeTruthy();
+    });
+
     it('with the session #/roditelj/nivoi shows the levels and #/roditelj/nivoi/l2 the words', async () => {
       render(withServices(<App />));
       parentSession.value = true;

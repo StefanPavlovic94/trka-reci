@@ -147,6 +147,33 @@ export const strings = {
     loadFailed: 'Reč nije moguće učitati.',
     saveFailed: 'Čuvanje nije uspelo. Pokušajte ponovo.',
   },
+  parentProgress: {
+    /** ProgressScreen (#/roditelj/napredak). */
+    title: 'Napredak',
+    period: 'Prikaz statistike',
+    today: 'Danas',
+    total: 'Ukupno',
+    word: 'Reč',
+    shown: 'Prikazano',
+    recognized: 'Prepoznato',
+    confirmed: 'Potvrđeno',
+    lastSuccess: 'Poslednji uspeh',
+    /** Caption of one level's table. */
+    levelTable: (levelName: string, period: string) => `${levelName} — ${period.toLowerCase()}`,
+    legend:
+      'Prikazano: koliko puta je reč bila na zastavici. Prepoznato: uspesi prepoznavanjem govora. Potvrđeno: vaše potvrde palcem.',
+    loading: 'Učitavanje…',
+    empty: 'Nema reči.',
+    clear: 'Obriši statistiku',
+    confirmTitle: 'Brisanje statistike',
+    confirmText:
+      'Obrisati svu statistiku (danas i ukupno) za sve reči? Reči, snimci i nagrade ostaju.',
+    confirmClear: 'Obriši',
+    cancel: 'Otkaži',
+    cleared: 'Statistika je obrisana.',
+    loadFailed: 'Statistiku nije moguće učitati.',
+    clearFailed: 'Brisanje nije uspelo. Pokušajte ponovo.',
+  },
   parentSettings: {
     /** SettingsScreen (#/roditelj/podesavanja). */
     title: 'Podešavanja',
